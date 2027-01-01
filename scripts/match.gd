@@ -289,14 +289,31 @@ func intercept_point(p: Footballer) -> Vector3:
 
 
 func _skill_for(p: Footballer, dir: Vector3) -> String:
+	# Directional street moves: the same skill button selects a move from stick direction
+	# and defender spacing, rather than exposing a row of separate buttons.
+	var forward := p.fwd()
+	var side := Vector3(forward.z, 0.0, -forward.x)
+	var nearest_defender := nearest(opponents(p.team), p.position)
+	var to_defender := nearest_defender.position - p.position
+	to_defender.y = 0.0
+	var distance := to_defender.length()
+	var in_front := distance > 0.01 and forward.dot(to_defender.normalized()) > 0.68
+	if in_front and distance < 1.65 and p.info["drb"] >= 68:
+		return "nutmeg"
 	if dir.length() < 0.3:
 		return "stepover"
-	var a := dir.normalized().dot(p.fwd())
-	if a > 0.75:
-		return "rainbow"
-	if a < -0.3:
-		return "roulette"
-	return "elastico"
+	var d := dir.normalized()
+	var forward_dot := d.dot(forward)
+	var side_dot := d.dot(side)
+	if forward_dot < -0.62:
+		return "dragback"
+	if forward_dot > 0.72:
+		return "heel_flick" if p.info["drb"] >= 88 else "rainbow"
+	if absf(side_dot) > 0.68:
+		return "elastico"
+	if forward_dot > 0.15:
+		return "body_feint"
+	return "roulette"
 
 
 func _switch_player() -> void:
@@ -480,7 +497,8 @@ func do_surge(p: Footballer) -> void:
 
 
 func do_skill(p: Footballer, kind: String) -> void:
-	var dur: float = {"stepover": 0.62, "roulette": 0.7, "elastico": 0.5, "rainbow": 0.8}[kind]
+	var durations := {"stepover": 0.62, "roulette": 0.7, "elastico": 0.5, "rainbow": 0.8, "body_feint": 0.46, "dragback": 0.58, "nutmeg": 0.64, "heel_flick": 0.72}
+	var dur: float = durations.get(kind, 0.6)
 	var near := nearest(opponents(p.team), p.position)
 	var contested := near.position.distance_to(p.position) < 3.6
 	var f := p.fwd()
@@ -510,6 +528,23 @@ func _skill_motion(p: Footballer) -> Vector3:
 		"elastico":
 			p.vel = f * sp * 0.6 + side * (-1.6 if k < 0.45 else 4.2)
 			pos += side * (-0.45 if k < 0.45 else 0.35)
+		"body_feint":
+			var fake_side := side * (-1.0 if k < 0.38 else 1.0)
+			p.vel = f * sp * (0.45 if k < 0.38 else 1.18) + fake_side * (2.8 if k < 0.38 else 1.2)
+			pos += fake_side * (0.5 if k < 0.38 else -0.35)
+		"dragback":
+			p.vel = f * (sp * 0.25 if k < 0.58 else maxf(sp, 4.8)) - side * sin(k * PI) * 0.7
+			pos = p.position + f * lerpf(0.42, -0.42, minf(k * 1.45, 1.0))
+		"nutmeg":
+			var burst := 0.35 if k < 0.42 else 1.35
+			p.vel = f * sp * burst + side * (0.4 if k < 0.42 else 1.1)
+			pos = p.position + f * lerpf(0.35, 1.15, k) + side * sin(k * PI) * 0.22
+		"heel_flick":
+			p.vel = f * (sp * 0.45 if k < 0.45 else maxf(sp, 5.8))
+			var heel_u := clampf(k, 0.0, 1.0)
+			pos = p.position + f * lerpf(-0.35, 0.95, heel_u)
+			pos.y = Ball.R + sin(heel_u * PI) * 1.65
+			return pos
 		"rainbow":
 			p.vel = f * (sp * 0.5 if k < 0.45 else maxf(sp, 5.5))
 			var u := clampf((k - 0.25) / 0.75, 0.0, 1.0)
