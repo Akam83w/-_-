@@ -151,16 +151,16 @@ func _draw() -> void:
 			continue
 		var c := _center(key)
 		var r: float = _sizes[key]
-		var active := _held.values().has(key)
-		var selected := _edit_mode and _selected == key
+		var active: bool = _held.values().has(key)
+		var selected: bool = _edit_mode and _selected == key
 		var fill := Color(1.0, 0.67, 0.12, 0.78) if active else Color(0.02, 0.04, 0.08, 0.58)
 		draw_circle(c, r, fill)
 		draw_arc(c, r, 0, TAU, 40, Color(1, 1, 1, 0.65 if selected else 0.38), 2.5 if selected else 1.8)
 		draw_string(G.font, c + Vector2(-r, 7), _label_for(key), HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 18, Color.WHITE)
 		if selected:
 			draw_circle(c + Vector2(r + 20, 0), 18, Color(0.1, 0.65, 0.25, 0.95))
-			draw_string(G.font, c + Vector2(r + 14, 7), "+", HORIZONTAL_ALIGNMENT_LEFT, 20, Color.WHITE)
+			draw_string(G.font, c + Vector2(r + 14, 7), "+", HORIZONTAL_ALIGNMENT_LEFT, 20, 20, Color.WHITE)
 			draw_circle(c + Vector2(-r - 20, 0), 18, Color(0.7, 0.18, 0.12, 0.95))
-			draw_string(G.font, c + Vector2(-r - 26, 7), "-", HORIZONTAL_ALIGNMENT_LEFT, 20, Color.WHITE)
+			draw_string(G.font, c + Vector2(-r - 26, 7), "-", HORIZONTAL_ALIGNMENT_LEFT, 20, 20, Color.WHITE)
 	if _edit_mode:
-		draw_string(G.font, Vector2(90, 48), "اسحب الزر لتغيير مكانه — حدده ثم +/- للحجم", HORIZONTAL_ALIGNMENT_LEFT, size.x - 110, 18, Color(1, 0.85, 0.35))
+		draw_string(G.font, Vector2(90, 128), "اسحب الزر لتغيير مكانه — حدده ثم +/- للحجم", HORIZONTAL_ALIGNMENT_LEFT, size.x - 110, 18, Color(1, 0.85, 0.35))
