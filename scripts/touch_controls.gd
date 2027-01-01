@@ -135,7 +135,7 @@ func _label_for(key: String) -> String:
 	match key:
 		"shoot": return "تسديد" if have or _edit_mode else ""
 		"pass": return "تمرير" if have else "تبديل"
-		"skill": return "مهارة" if have else "ضغط"
+		"skill": return "مراوغة" if have else "افتكاك"
 		"sprint": return "ركض"
 	return ""
 
