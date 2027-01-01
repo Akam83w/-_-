@@ -103,16 +103,18 @@ func _backdrop() -> void:
 	menu_cam.current = true
 
 
-func _show_players(ids: Array) -> void:
-	for p in showcase:
-		p.queue_free()
-	showcase.clear()
+func _show_players(ids: Array, team_index := 0, clear_existing := true) -> void:
+	if clear_existing:
+		for p in showcase:
+			p.queue_free()
+		showcase.clear()
 	var spots := [Vector3(0, 0, 0), Vector3(-1.15, 0, -0.7), Vector3(1.2, 0, -0.9), Vector3(-2.2, 0, -1.6), Vector3(2.35, 0, -1.9)]
+	var kit_id: int = G.home_kit if team_index == 0 else G.away_kit
+	var kit: Dictionary = G.TEAM_KITS[kit_id]
 	var gk := G.keeper_slot(ids) if ids.size() == 5 else -1
 	for i in ids.size():
 		var m := PlayerModel.new()
 		world.add_child(m)
-		var kit: Dictionary = G.TEAM_KITS[G.home_kit]
 		var shirt: Color = kit["keeper"] if i == gk else kit["shirt"]
 		m.setup(G.ROSTER[ids[i]], shirt, kit["shorts"], kit["trim"], i + 1)
 		m.position = spots[i]
@@ -128,11 +130,16 @@ func _process(delta: float) -> void:
 			var eased := 1.0 - pow(1.0 - approach, 3.0)
 			menu_cam.position = Vector3(0.4 + sin(_t * 0.35) * 0.18, 2.0 - eased * 0.25, 8.2 - eased * 1.7)
 			menu_cam.look_at(Vector3(0.0, 0.95, -0.25))
-			var formation := [Vector3(0, 0, 0), Vector3(-1.15, 0, -0.7), Vector3(1.2, 0, -0.9), Vector3(-2.2, 0, -1.6), Vector3(2.35, 0, -1.9)]
+			var formation := [
+				Vector3(-0.7, 0, -0.2), Vector3(-1.8, 0, -1.0), Vector3(0.5, 0, -1.1), Vector3(-2.7, 0, -1.8), Vector3(1.5, 0, -2.0),
+				Vector3(0.7, 0, 0.2), Vector3(1.8, 0, 1.0), Vector3(-0.5, 0, 1.1), Vector3(2.7, 0, 1.8), Vector3(-1.5, 0, 2.0)
+			]
 			for i in showcase.size():
-				var start_pos := Vector3((i - 2) * 2.4, 0, -3.0 - (i % 2) * 0.5)
-				showcase[i].position = start_pos.lerp(formation[i], eased)
-				showcase[i].rotation.y = lerpf(-0.45 if i < 2 else 0.45, -formation[i].x * 0.12, eased)
+				var target: Vector3 = formation[i] if i < formation.size() else Vector3.ZERO
+				var start_pos := Vector3((i % 5 - 2) * 2.4, 0, -4.0 if i < 5 else 4.0)
+				showcase[i].position = start_pos.lerp(target, eased)
+				var facing := 0.0 if i < 5 else PI
+				showcase[i].rotation.y = lerp_angle(facing - 0.35, facing, eased)
 				showcase[i].animate(delta, 0.0, "move" if approach < 0.96 else "idle", _t + i, {})
 		else:
 			var x := sin(_t * 0.25) * 0.5
@@ -393,7 +400,8 @@ func show_match_intro() -> void:
 	_clear_ui()
 	if world == null:
 		_backdrop()
-	_show_players(G.team_home)
+	_show_players(G.team_home, 0, true)
+	_show_players(G.away_team(G.team_home), 1, false)
 	var home: Dictionary = G.TEAM_KITS[G.home_kit]
 	var away: Dictionary = G.TEAM_KITS[G.away_kit]
 	var venue_info: Dictionary = G.VENUES[G.venue]
