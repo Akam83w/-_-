@@ -8,7 +8,9 @@ class STREETFOOTBALL_API AStreetFootballCharacter : public ACharacter
 {
     GENERATED_BODY()
 public:
-    AStreetFootballCharacter();\n    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Camera") TObjectPtr<class USpringArmComponent> CameraBoom;\n    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Camera") TObjectPtr<class UCameraComponent> FollowCamera;
+    AStreetFootballCharacter();
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Camera") TObjectPtr<class USpringArmComponent> CameraBoom;
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Camera") TObjectPtr<class UCameraComponent> FollowCamera;
     virtual void Tick(float DeltaSeconds) override;
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Footballer") float Acceleration = 1100.f;
@@ -19,7 +21,9 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Footballer") float ShotSkill = 0.75f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Footballer") float DefenceSkill = 0.65f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Footballer") float KeeperSkill = 0.5f;
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Footballer") int32 ShirtNumber = 1;\n    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Footballer") FText PlayerName;\n    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Footballer") FText Nickname;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Footballer") int32 ShirtNumber = 1;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Footballer") FText PlayerName;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Footballer") FText Nickname;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Footballer") bool bIsKeeper = false;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Footballer") float Stamina = 1.f;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Footballer") FName CurrentStreetSkill = NAME_None;
@@ -32,5 +36,15 @@ protected:
 private:
     FVector SmoothedVelocity = FVector::ZeroVector;
     void MoveForward(float Value);
-    void MoveRight(float Value);\n    void HandlePass();\n    void HandleShootPressed();\n    void HandleShootReleased();\n    void HandleSkill();\n    void HandleGamebreaker();\n    void HandleTackle();\n    void HandleSprintPressed();\n    void HandleSprintReleased();\n    bool bChargingShot = false;\n    float ShotCharge = 0.f;
+    void MoveRight(float Value);
+    void HandlePass();
+    void HandleShootPressed();
+    void HandleShootReleased();
+    void HandleSkill();
+    void HandleGamebreaker();
+    void HandleTackle();
+    void HandleSprintPressed();
+    void HandleSprintReleased();
+    bool bChargingShot = false;
+    float ShotCharge = 0.f;
 };
