@@ -54,6 +54,8 @@ void AStreetPitch::BuildVenue()
     FLinearColor Metal(0.20f, 0.24f, 0.27f, 1.f);
     FLinearColor Mark(0.82f, 0.86f, 0.88f, 1.f);
     FLinearColor Seat(0.12f, 0.15f, 0.18f, 1.f);
+    FLinearColor AdA(0.72f, 0.12f, 0.08f, 1.f);
+    FLinearColor AdB(0.08f, 0.32f, 0.62f, 1.f);
 
     if (Venue == EStreetVenue::OldAlley)
     {
@@ -62,14 +64,18 @@ void AStreetPitch::BuildVenue()
         Metal = FLinearColor(0.22f, 0.19f, 0.16f);
         Mark = FLinearColor(0.95f, 0.76f, 0.48f);
         Seat = FLinearColor(0.25f, 0.16f, 0.11f);
+        AdA = FLinearColor(0.55f, 0.22f, 0.08f);
+        AdB = FLinearColor(0.16f, 0.28f, 0.18f);
     }
-    else if (Venue == EStreetVenue::CityRooftop)
+    else if (Venue == EStreetVenue::CityRooftop || Venue == EStreetVenue::NeonCourt)
     {
         Floor = FLinearColor(0.025f, 0.075f, 0.12f);
         Wall = FLinearColor(0.055f, 0.075f, 0.10f);
         Metal = FLinearColor(0.12f, 0.17f, 0.21f);
         Mark = FLinearColor(0.95f, 0.18f, 0.48f);
         Seat = FLinearColor(0.07f, 0.10f, 0.15f);
+        AdA = FLinearColor(0.72f, 0.05f, 0.35f);
+        AdB = FLinearColor(0.02f, 0.48f, 0.62f);
     }
 
     // Court slab and perimeter walls.
@@ -127,6 +133,50 @@ void AStreetPitch::BuildVenue()
             AddBox(FVector(0, TierY, TierZ), FVector(HalfLength * 0.88f, 48.f, 32.f), Seat, true);
             AddBox(FVector(0, TierY - Side * 42.f, TierZ + 38.f), FVector(HalfLength * 0.88f, 8.f, 5.f), Metal, false);
         }
+    }
+
+    // Six selectable event-venue palettes, including the supplied Riga photo layout.
+    if (Venue == EStreetVenue::RigaArena)
+    {
+        Floor = FLinearColor(0.105f, 0.115f, 0.12f);
+        Wall = FLinearColor(0.035f, 0.045f, 0.055f);
+        Metal = FLinearColor(0.28f, 0.31f, 0.34f);
+        Mark = FLinearColor(0.92f, 0.92f, 0.88f);
+        Seat = FLinearColor(0.10f, 0.13f, 0.16f);
+        AdA = FLinearColor(0.78f, 0.10f, 0.08f);
+        AdB = FLinearColor(0.06f, 0.36f, 0.72f);
+    }
+    else if (Venue == EStreetVenue::WarehouseNight)
+    {
+        Floor = FLinearColor(0.12f, 0.13f, 0.14f);
+        Wall = FLinearColor(0.08f, 0.09f, 0.10f);
+        Metal = FLinearColor(0.24f, 0.25f, 0.26f);
+        Mark = FLinearColor(0.90f, 0.78f, 0.42f);
+        Seat = FLinearColor(0.12f, 0.13f, 0.14f);
+        AdA = FLinearColor(0.80f, 0.28f, 0.04f);
+        AdB = FLinearColor(0.12f, 0.28f, 0.38f);
+    }
+
+    // Photo-inspired crowd terraces, pitch-side ad boards and event flag placeholders.
+    for (float Side : { -1.f, 1.f })
+    {
+        for (int32 Panel = 0; Panel < 8; ++Panel)
+        {
+            const float X = -HalfLength * 0.82f + Panel * (HalfLength * 1.64f / 7.f);
+            AddBox(FVector(X, Side * (HalfWidth - 28.f), 105.f),
+                FVector(HalfLength * 0.095f, 12.f, 62.f),
+                (Panel % 2 == 0) ? AdA : AdB, false);
+        }
+    }
+    if (Venue == EStreetVenue::RigaArena || Venue == EStreetVenue::WarehouseNight)
+    {
+        for (float X : { -HalfLength * 0.78f, HalfLength * 0.78f })
+            for (float Y : { -HalfWidth - 360.f, HalfWidth + 360.f })
+            {
+                AddBox(FVector(X, Y, CageTop * 0.62f), FVector(7.f, 7.f, CageTop * 0.62f), Metal, false);
+                AddBox(FVector(X, Y, CageTop * 0.78f), FVector(8.f, 5.f, 210.f),
+                    (X < 0) ? AdA : AdB, false);
+            }
     }
 
     // Four high-mounted floodlights aimed down onto the playing surface.
