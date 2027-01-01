@@ -28,10 +28,10 @@ TArray<AStreetFootballCharacter*> AStreetFootballMatchManager::GetPlayers() cons
 void AStreetFootballMatchManager::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
-    if (TimeRemaining > 0.f) TimeRemaining = FMath::Max(0.f, TimeRemaining - DeltaSeconds);
+    if (TimeRemaining > 0.f && !bMatchOver)\n    {\n        TimeRemaining = FMath::Max(0.f, TimeRemaining - DeltaSeconds);\n        if (TimeRemaining <= 0.f) { if (FalconsScore == WolvesScore) bGoldenGoal = true; else bMatchOver = true; }\n    }
     SkillCooldown = FMath::Max(0.f, SkillCooldown - DeltaSeconds);
     if (!Ball) Ball = Cast<AStreetBall>(UGameplayStatics::GetActorOfClass(GetWorld(), AStreetBall::StaticClass()));
-    if (Ball) UpdatePossession(DeltaSeconds);
+    if (Ball && !bMatchOver)\n    {\n        const FVector BP=Ball->GetActorLocation();\n        if (FMath::Abs(BP.Y)<GoalHalfWidth && BP.Z<260.f && FMath::Abs(BP.X)>CourtHalfLength)\n        {\n            if (BP.X>0.f) ++FalconsScore; else ++WolvesScore;\n            BallOwner=nullptr; Ball->ResetBall(FVector(0,0,110));\n            if ((GoalLimit>0 && (FalconsScore>=GoalLimit || WolvesScore>=GoalLimit)) || (bGoldenGoal && FalconsScore!=WolvesScore)) bMatchOver=true;\n            else { for (AStreetFootballCharacter* P : GetPlayers()) { FVector L=P->GetActorLocation(); L.X*= -0.85f; P->SetActorLocation(L); } }\n        }\n        else UpdatePossession(DeltaSeconds);\n    }
 }
 void AStreetFootballMatchManager::UpdatePossession(float DeltaSeconds)
 {
