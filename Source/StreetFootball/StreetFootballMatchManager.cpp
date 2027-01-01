@@ -4,6 +4,7 @@
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "Components/SphereComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Engine/World.h"
 #include "TimerManager.h"
 
@@ -45,7 +46,7 @@ void AStreetFootballMatchManager::Tick(float DeltaSeconds)
             if (BP.X>0.f) { ++FalconsScore; AddSurgePoints(0,5.f); } else { ++WolvesScore; AddSurgePoints(1,5.f); }
             BallOwner=nullptr; Ball->ResetBall(FVector(0,0,110));
             if ((GoalLimit>0 && (FalconsScore>=GoalLimit || WolvesScore>=GoalLimit)) || (bGoldenGoal && FalconsScore!=WolvesScore)) bMatchOver=true;
-            else { for (AStreetFootballCharacter* P : GetPlayers()) { FVector L=P->GetActorLocation(); L.X*= -0.85f; P->SetActorLocation(L); } }
+            else { for (AStreetFootballCharacter* P : GetPlayers()) { P->SetActorLocation(P->MatchStartLocation); if (P->GetCharacterMovement()) P->GetCharacterMovement()->StopMovementImmediately(); } }
         }
         else UpdatePossession(DeltaSeconds);
     }
