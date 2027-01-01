@@ -123,15 +123,27 @@ func _show_players(ids: Array) -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	if menu_cam and screen != "match":
-		var x := sin(_t * 0.25) * 0.5
-		if screen == "menu":
-			menu_cam.position = Vector3(x + 1.0, 1.35, 5.4)
-			menu_cam.look_at(Vector3(1.25, 1.0, 0))
+		if screen == "intro":
+			var approach := clampf(_t / 2.8, 0.0, 1.0)
+			var eased := 1.0 - pow(1.0 - approach, 3.0)
+			menu_cam.position = Vector3(0.4 + sin(_t * 0.35) * 0.18, 2.0 - eased * 0.25, 8.2 - eased * 1.7)
+			menu_cam.look_at(Vector3(0.0, 0.95, -0.25))
+			var formation := [Vector3(0, 0, 0), Vector3(-1.15, 0, -0.7), Vector3(1.2, 0, -0.9), Vector3(-2.2, 0, -1.6), Vector3(2.35, 0, -1.9)]
+			for i in showcase.size():
+				var start_pos := Vector3((i - 2) * 2.4, 0, -3.0 - (i % 2) * 0.5)
+				showcase[i].position = start_pos.lerp(formation[i], eased)
+				showcase[i].rotation.y = lerpf(-0.45 if i < 2 else 0.45, -formation[i].x * 0.12, eased)
+				showcase[i].animate(delta, 0.0, "move" if approach < 0.96 else "idle", _t + i, {})
 		else:
-			menu_cam.position = Vector3(x * 0.4 + 2.1, 1.5, 6.4)
-			menu_cam.look_at(Vector3(2.1, 0.95, 0))
-		for i in showcase.size():
-			showcase[i].animate(delta, 0.0, "move", _t + i, {})
+			var x := sin(_t * 0.25) * 0.5
+			if screen == "menu":
+				menu_cam.position = Vector3(x + 1.0, 1.35, 5.4)
+				menu_cam.look_at(Vector3(1.25, 1.0, 0))
+			else:
+				menu_cam.position = Vector3(x * 0.4 + 2.1, 1.5, 6.4)
+				menu_cam.look_at(Vector3(2.1, 0.95, 0))
+			for i in showcase.size():
+				showcase[i].animate(delta, 0.0, "move", _t + i, {})
 
 
 # ------------------------------------------------------------------ screens
