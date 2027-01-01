@@ -14,6 +14,8 @@
 
 **على الحاسبة:** نزّل [Godot 4.3](https://godotengine.org/download/archive/4.3-stable/) ← Import ← اختر `project.godot` ← اضغط F5.
 
+**على Android:** من GitHub افتح `Actions → Build Android test APK → Run workflow`، ثم نزّل artifact باسم `street-football-android-debug` وثبّت ملف APK على الهاتف. هذا إصدار تجريبي موقّع بمفتاح debug.
+
 ## التحكم
 
 | الفعل | كيبورد | يد تحكم | تلفون |
