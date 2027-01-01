@@ -60,6 +60,9 @@ func _process(delta: float) -> void:
 
 func refresh(the_match: Match) -> void:
 	m = the_match
+	if touch is TouchControls:
+		touch.match_ref = m
+		touch.queue_redraw()
 	draw_node.queue_redraw()
 
 
