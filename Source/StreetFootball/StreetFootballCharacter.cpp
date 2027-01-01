@@ -1,6 +1,6 @@
 #include "StreetFootballCharacter.h"
 #include "GameFramework/CharacterMovementComponent.h"
-#include "GameFramework/Controller.h"
+#include "GameFramework/Controller.h"\n#include "GameFramework/SpringArmComponent.h"\n#include "Camera/CameraComponent.h"
 
 AStreetFootballCharacter::AStreetFootballCharacter()
 {
@@ -9,7 +9,7 @@ AStreetFootballCharacter::AStreetFootballCharacter()
     GetCharacterMovement()->MaxAcceleration = Acceleration;
     GetCharacterMovement()->BrakingDecelerationWalking = 1900.f;
     GetCharacterMovement()->bOrientRotationToMovement = false;
-    bUseControllerRotationYaw = false;
+    bUseControllerRotationYaw = false;\n    CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));\n    CameraBoom->SetupAttachment(RootComponent);\n    CameraBoom->TargetArmLength = 850.f;\n    CameraBoom->SocketOffset = FVector(0.f, 0.f, 220.f);\n    CameraBoom->SetRelativeRotation(FRotator(-12.f, 0.f, 0.f));\n    CameraBoom->bUsePawnControlRotation = true;\n    FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));\n    FollowCamera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);\n    FollowCamera->bUsePawnControlRotation = false;
 }
 void AStreetFootballCharacter::BeginPlay()
 {
