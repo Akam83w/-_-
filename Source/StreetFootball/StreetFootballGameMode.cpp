@@ -3,7 +3,8 @@
 #include "StreetFootballAIController.h"
 #include "StreetFootballMatchManager.h"
 #include "StreetBall.h"
-#include "StreetPitch.h"\n#include "StreetFootballHUD.h"
+#include "StreetPitch.h"
+#include "StreetFootballHUD.h"
 #include "GameFramework/PlayerController.h"
 #include "Engine/World.h"
 
@@ -12,7 +13,8 @@ AStreetFootballGameMode::AStreetFootballGameMode()
     DefaultPawnClass = nullptr;
     FootballerClass = AStreetFootballCharacter::StaticClass();
     BallClass = AStreetBall::StaticClass();
-    PitchClass = AStreetPitch::StaticClass();\n    HUDClass = AStreetFootballHUD::StaticClass();
+    PitchClass = AStreetPitch::StaticClass();
+    HUDClass = AStreetFootballHUD::StaticClass();
     const TCHAR* Names[10] = {TEXT("سيف"),TEXT("كرّار"),TEXT("يونس"),TEXT("مصطفى"),TEXT("حيدر"),TEXT("آلان"),TEXT("عمر"),TEXT("إيثان"),TEXT("رامي"),TEXT("زيد")};
     const TCHAR* Nicks[10] = {TEXT("الصقر"),TEXT("المدفع"),TEXT("الجدار"),TEXT("البرق"),TEXT("القفاز"),TEXT("الساحر"),TEXT("المحرّك"),TEXT("الصخرة"),TEXT("القناص"),TEXT("الأخطبوط")};
     const int32 Stats[10][5] = {{86,90,80,55,20},{74,72,93,64,30},{72,60,70,91,62},{95,82,72,50,15},{66,55,58,70,92},{82,95,75,45,18},{83,76,78,80,35},{80,68,82,84,40},{79,80,89,52,22},{70,58,60,66,86}};
@@ -59,5 +61,6 @@ void AStreetFootballGameMode::SpawnStreetMatch()
         }
     }
     if (BallClass) { FActorSpawnParameters Params; Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn; GetWorld()->SpawnActor<AActor>(BallClass,FVector(0,0,110),FRotator::ZeroRotator,Params); }
-    AStreetFootballMatchManager* Manager=GetWorld()->SpawnActor<AStreetFootballMatchManager>(AStreetFootballMatchManager::StaticClass(),FVector::ZeroVector,FRotator::ZeroRotator);\n    if (Manager) { Manager->MatchSeconds=MatchDuration; Manager->TimeRemaining=MatchDuration; Manager->GoalLimit=GoalLimit; Manager->CourtHalfLength=CourtHalfLength; }
+    AStreetFootballMatchManager* Manager=GetWorld()->SpawnActor<AStreetFootballMatchManager>(AStreetFootballMatchManager::StaticClass(),FVector::ZeroVector,FRotator::ZeroRotator);
+    if (Manager) { Manager->MatchSeconds=MatchDuration; Manager->TimeRemaining=MatchDuration; Manager->GoalLimit=GoalLimit; Manager->CourtHalfLength=CourtHalfLength; }
 }
