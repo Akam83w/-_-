@@ -1,6 +1,6 @@
 #include "StreetFootballCharacter.h"
 #include "GameFramework/CharacterMovementComponent.h"
-#include "GameFramework/Controller.h"\n#include "GameFramework/SpringArmComponent.h"\n#include "Camera/CameraComponent.h"
+#include "GameFramework/Controller.h"\n#include "GameFramework/SpringArmComponent.h"\n#include "Camera/CameraComponent.h"\n#include "StreetFootballMatchManager.h"\n#include "Kismet/GameplayStatics.h"
 
 AStreetFootballCharacter::AStreetFootballCharacter()
 {
@@ -18,7 +18,7 @@ void AStreetFootballCharacter::BeginPlay()
 }
 void AStreetFootballCharacter::Tick(float DeltaSeconds)
 {
-    Super::Tick(DeltaSeconds);
+    Super::Tick(DeltaSeconds);\n    if (bChargingShot) ShotCharge = FMath::Min(1.f, ShotCharge + DeltaSeconds * 1.5f);
     const float TargetSpeed = bSprinting ? SprintSpeed : MaxRunSpeed;
     GetCharacterMovement()->MaxWalkSpeed = FMath::FInterpTo(GetCharacterMovement()->MaxWalkSpeed, TargetSpeed, DeltaSeconds, 4.f);
     if (bSprinting && GetVelocity().Size2D() > 300.f) Stamina = FMath::Max(0.f, Stamina - DeltaSeconds * 0.09f);
@@ -51,5 +51,38 @@ void AStreetFootballCharacter::SetupPlayerInputComponent(UInputComponent* Player
 {
     Super::SetupPlayerInputComponent(PlayerInputComponent);
     PlayerInputComponent->BindAxis("MoveForward", this, &AStreetFootballCharacter::MoveForward);
-    PlayerInputComponent->BindAxis("MoveRight", this, &AStreetFootballCharacter::MoveRight);
+    PlayerInputComponent->BindAxis("MoveRight", this, &AStreetFootballCharacter::MoveRight);\n    PlayerInputComponent->BindAction("Pass", IE_Pressed, this, &AStreetFootballCharacter::HandlePass);\n    PlayerInputComponent->BindAction("Shoot", IE_Pressed, this, &AStreetFootballCharacter::HandleShootPressed);\n    PlayerInputComponent->BindAction("Shoot", IE_Released, this, &AStreetFootballCharacter::HandleShootReleased);\n    PlayerInputComponent->BindAction("Skill", IE_Pressed, this, &AStreetFootballCharacter::HandleSkill);\n    PlayerInputComponent->BindAction("Gamebreaker", IE_Pressed, this, &AStreetFootballCharacter::HandleGamebreaker);\n    PlayerInputComponent->BindAction("Tackle", IE_Pressed, this, &AStreetFootballCharacter::HandleTackle);
+}
+
+void AStreetFootballCharacter::HandlePass()
+{
+    if (AStreetFootballMatchManager* M=Cast<AStreetFootballMatchManager>(UGameplayStatics::GetActorOfClass(GetWorld(),AStreetFootballMatchManager::StaticClass()))) M->PassBall(this);
+}
+void AStreetFootballCharacter::HandleShootPressed()
+{
+    AStreetFootballMatchManager* M=Cast<AStreetFootballMatchManager>(UGameplayStatics::GetActorOfClass(GetWorld(),AStreetFootballMatchManager::StaticClass()));
+    if (M && M->BallOwner==this) { bChargingShot=true; ShotCharge=0.f; } else HandleTackle();
+}
+void AStreetFootballCharacter::HandleShootReleased()
+{
+    if (!bChargingShot) return;
+    bChargingShot=false;
+    if (AStreetFootballMatchManager* M=Cast<AStreetFootballMatchManager>(UGameplayStatics::GetActorOfClass(GetWorld(),AStreetFootballMatchManager::StaticClass()))) M->ShootBall(this,ShotCharge,0.f);
+    ShotCharge=0.f;
+}
+void AStreetFootballCharacter::HandleSkill()
+{
+    AStreetFootballMatchManager* M=Cast<AStreetFootballMatchManager>(UGameplayStatics::GetActorOfClass(GetWorld(),AStreetFootballMatchManager::StaticClass()));
+    if (!M) return;
+    const float ForwardDot=FVector::DotProduct(DesiredMove.GetSafeNormal(),GetActorForwardVector());
+    const FName Skill=DesiredMove.IsNearlyZero()?FName("stepover"):(ForwardDot>.65f?FName("rainbow"):(ForwardDot<-.25f?FName("roulette"):FName("elastico")));
+    M->PerformSkill(this,Skill);
+}
+void AStreetFootballCharacter::HandleGamebreaker()
+{
+    if (AStreetFootballMatchManager* M=Cast<AStreetFootballMatchManager>(UGameplayStatics::GetActorOfClass(GetWorld(),AStreetFootballMatchManager::StaticClass()))) M->ActivateGamebreaker(this);
+}
+void AStreetFootballCharacter::HandleTackle()
+{
+    if (AStreetFootballMatchManager* M=Cast<AStreetFootballMatchManager>(UGameplayStatics::GetActorOfClass(GetWorld(),AStreetFootballMatchManager::StaticClass()))) M->AttemptTackle(this,GetVelocity().Size2D()>500.f);
 }
