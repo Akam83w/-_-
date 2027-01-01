@@ -72,7 +72,7 @@ AStreetFootballCharacter* AStreetFootballMatchManager::BestPassTarget(AStreetFoo
     }
     return Best;
 }
-void AStreetFootballMatchManager::PassBall(AStreetFootballCharacter* Player)
+void AStreetFootballMatchManager::SwitchControlledPlayer(APlayerController* Controller)\n{\n    if (!Controller || !Ball) return;\n    AStreetFootballCharacter* Best=nullptr; float BestDistance=FLT_MAX;\n    for (AStreetFootballCharacter* P : GetPlayers())\n    {\n        if (!P || !P->Tags.Contains(FName("Falcons")) || P->bIsKeeper) continue;\n        const float D=FVector::DistSquared2D(P->GetActorLocation(),Ball->GetActorLocation());\n        if (D<BestDistance) { BestDistance=D; Best=P; }\n    }\n    if (Best && Controller->GetPawn()!=Best) Controller->Possess(Best);\n}\nvoid AStreetFootballMatchManager::PassBall(AStreetFootballCharacter* Player)
 {
     if (!Ball || !Player || BallOwner!=Player) return;
     AStreetFootballCharacter* Target=BestPassTarget(Player);
