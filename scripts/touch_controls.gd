@@ -5,12 +5,12 @@ extends Control
 
 const ACTIONS := ["shoot", "pass", "skill", "sprint"]
 const DEFAULT_POS := {
-	"shoot": Vector2(0.91, 0.78),
-	"pass": Vector2(0.78, 0.91),
-	"skill": Vector2(0.76, 0.68),
-	"sprint": Vector2(0.94, 0.94)
+	"shoot": Vector2(0.91, 0.60),
+	"pass": Vector2(0.77, 0.86),
+	"skill": Vector2(0.91, 0.86),
+	"sprint": Vector2(0.77, 0.60)
 }
-const DEFAULT_SIZE := {"shoot": 58.0, "pass": 52.0, "skill": 49.0, "sprint": 45.0}
+const DEFAULT_SIZE := {"shoot": 46.0, "pass": 42.0, "skill": 40.0, "sprint": 36.0}
 
 var match_ref: Match
 var _positions: Dictionary = {}
@@ -54,7 +54,7 @@ func _center(key: String) -> Vector2:
 
 func _key_at(p: Vector2) -> String:
 	for key in ACTIONS:
-		if key == "shoot" and not _has_ball():
+		if key == "shoot" and not _has_ball() and not _edit_mode:
 			continue
 		if p.distance_to(_center(key)) <= float(_sizes[key]) + 12.0:
 			return key
@@ -133,7 +133,7 @@ func _exit_tree() -> void:
 func _label_for(key: String) -> String:
 	var have := _has_ball()
 	match key:
-		"shoot": return "تسديد" if have else ""
+		"shoot": return "تسديد" if have or _edit_mode else ""
 		"pass": return "تمرير" if have else "تبديل"
 		"skill": return "مهارة" if have else "ضغط"
 		"sprint": return "ركض"
