@@ -39,18 +39,33 @@ func setup(info: Dictionary, shirt: Color, shorts: Color, trim: Color, number: i
 	if number % 2 == 0:
 		colours["boots"] = Color(0.82, 0.84, 0.86)
 	for mi in body.find_children("*", "MeshInstance3D", true, false):
-		var mesh: Mesh = (mi as MeshInstance3D).mesh
+		var mesh_instance := mi as MeshInstance3D
+		if mesh_instance == null or mesh_instance.mesh == null:
+			continue
+		var mesh: Mesh = mesh_instance.mesh
 		for i in mesh.get_surface_count():
-			var key: String = mesh.surface_get_material(i).resource_name
+			var surface_material := mesh.surface_get_material(i)
+			var key := surface_material.resource_name if surface_material != null else ""
 			var m := StandardMaterial3D.new()
 			m.albedo_color = colours.get(key, Color.WHITE)
 			m.vertex_color_use_as_albedo = true
 			m.vertex_color_is_srgb = true
-			m.roughness = {"skin": 0.62, "jersey": 0.85, "shorts": 0.9, "boots": 0.35, "hair": 0.75, "eyes": 0.2}.get(key, 0.9)
+			m.roughness = {"skin": 0.54, "jersey": 0.72, "shorts": 0.78, "boots": 0.28, "hair": 0.68, "eyes": 0.12}.get(key, 0.82)
+			m.specular = 0.32 if key == "skin" else 0.48
 			if key == "jersey" or key == "skin":
 				m.rim_enabled = true
 				m.rim = 0.35
 				m.rim_tint = 0.7
+			if key == "jersey" or key == "shorts":
+				m.clearcoat_enabled = true
+				m.clearcoat = 0.15
+				m.clearcoat_roughness = 0.7
+			if key == "skin":
+				m.rim = 0.28
+				m.rim_tint = 0.35
+			if key == "eyes":
+				m.metallic = 0.05
+				m.specular = 0.7
 			(mi as MeshInstance3D).set_surface_override_material(i, m)
 	_add_label(str(number), Vector3(0, 0.04, -0.19), PI, 96, trim)
 	_add_label(str(number), Vector3(0.08, 0.06, 0.197), 0.0, 40, trim)

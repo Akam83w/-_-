@@ -79,6 +79,23 @@ func _quad(size: Vector2, pos: Vector3, yaw: float, mat: Material) -> void:
 	add_child(mi)
 
 
+func _reference_panel(path: String, size: Vector2, pos: Vector3) -> void:
+	var tex := load(path) as Texture2D
+	if tex == null:
+		return
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = tex
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	mat.roughness = 0.42
+	mat.metallic = 0.08
+	mat.emission_enabled = true
+	mat.emission_texture = tex
+	mat.emission = Color(0.78, 0.86, 1.0)
+	mat.emission_energy_multiplier = 0.24
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_quad(size, pos, 0.0, mat)
+
+
 func _environment() -> void:
 	var env := Environment.new()
 	var sky := Sky.new()
@@ -88,17 +105,27 @@ func _environment() -> void:
 	sm.sky_horizon_color = sc.lerp(v["accent"], 0.12)
 	sm.ground_horizon_color = sm.sky_horizon_color
 	sm.ground_bottom_color = sc * 0.3
+	sm.sun_angle_max = 25.0
+	sm.sun_curve = 0.18
 	sky.sky_material = sm
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.42, 0.48, 0.66)
-	env.ambient_light_energy = 0.55
+	env.ambient_light_color = v["lamp"].lerp(Color(0.48, 0.54, 0.72), 0.35)
+	env.ambient_light_energy = 0.72
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.1
+	env.tonemap_exposure = 1.18
+	env.glow_enabled = true
+	env.glow_intensity = 0.28
+	env.glow_bloom = 0.08
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	env.adjustment_enabled = true
+	env.adjustment_brightness = 1.04
+	env.adjustment_contrast = 1.08
+	env.adjustment_saturation = 1.12
 	env.fog_enabled = true
 	env.fog_light_color = sm.sky_horizon_color
-	env.fog_density = 0.006
+	env.fog_density = 0.0045
 	env.fog_sky_affect = 0.0
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -168,7 +195,7 @@ func _lights() -> void:
 	var lamp: Color = v["lamp"]
 	var key := DirectionalLight3D.new()
 	key.light_color = lamp
-	key.light_energy = 0.95
+	key.light_energy = 1.18
 	key.rotation = Vector3(deg_to_rad(-52), deg_to_rad(-38), 0)
 	key.shadow_enabled = true
 	key.directional_shadow_max_distance = 55.0
@@ -176,7 +203,7 @@ func _lights() -> void:
 	add_child(key)
 	var fill := DirectionalLight3D.new()
 	fill.light_color = v["accent"]
-	fill.light_energy = 0.28
+	fill.light_energy = 0.38
 	fill.rotation = Vector3(deg_to_rad(-25), deg_to_rad(140), 0)
 	add_child(fill)
 	var pole := _mat(Color(0.12, 0.13, 0.15), 0.4, 0.7)
@@ -191,9 +218,9 @@ func _lights() -> void:
 			var o := OmniLight3D.new()
 			o.position = base + Vector3(0, 6.5, -sz * 3.0)
 			o.light_color = lamp
-			o.light_energy = 1.5
-			o.omni_range = 17.0
-			o.omni_attenuation = 1.1
+			o.light_energy = 2.4
+			o.omni_range = 19.0
+			o.omni_attenuation = 0.9
 			add_child(o)
 
 
@@ -229,6 +256,16 @@ func _props() -> void:
 	# strings of bulbs, benches, barrels and containers around the cage
 	var bulb := _mat(Color(1.0, 0.75, 0.4), 0.5, 0.0, 3.0)
 	var wire := _mat(Color(0.02, 0.02, 0.02))
+	var board := _mat(v["accent"], 0.36, 0.12, 1.25)
+	_reference_panel("res://assets/players/1798776534929.jpg", Vector2(7.2, 4.0),
+			Vector3(-9.8, 3.8, -G.HALF_W - 0.48))
+	_reference_panel("res://assets/players/1798776536241.jpg", Vector2(7.2, 4.0),
+			Vector3(9.8, 3.8, -G.HALF_W - 0.48))
+	for i in 3:
+		var x := -13.0 + i * 13.0
+		_box(Vector3(9.8, 1.15, 0.12), Vector3(x, 2.05, -G.HALF_W - 0.45), board)
+		_box(Vector3(10.2, 0.12, 0.16), Vector3(x, 1.38, -G.HALF_W - 0.48), wire)
+		_box(Vector3(10.2, 0.12, 0.16), Vector3(x, 2.72, -G.HALF_W - 0.48), wire)
 	for x in [-10.0, 10.0]:
 		for i in 25:
 			var t := i / 24.0

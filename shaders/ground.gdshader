@@ -22,6 +22,12 @@ void fragment() {
 	float wear = fbm(p * 0.45);
 	float grain = noise(p * 38.0);
 	vec3 c = base * (0.75 + 0.5 * wear) * (0.88 + 0.24 * grain);
+	float scuff = smoothstep(0.58, 0.82, noise(p * vec2(1.8, 7.0) + 14.0));
+	c *= 1.0 - scuff * 0.22;
+	float crack_a = smoothstep(0.075, 0.085, abs(sin(p.x * 1.7 + noise(p * 0.8) * 2.0)));
+	float crack_b = smoothstep(0.065, 0.075, abs(cos(p.y * 2.1 + noise(p * 0.6) * 3.0)));
+	float crack = (1.0 - crack_a) * (1.0 - crack_b) * smoothstep(0.68, 0.76, noise(p * 0.22));
+	c = mix(c, c * 0.28, crack * 0.38);
 	float inside = step(a.x, half_size.x) * step(a.y, half_size.y);
 	float zone = max(1.0 - smoothstep(4.0, 4.05, length(p)),
 			step(half_size.x - 6.0, a.x) * step(a.y, 6.0) * inside);
