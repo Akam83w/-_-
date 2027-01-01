@@ -1,48 +1,162 @@
 #include "StreetPitch.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
-
+#include "Components/PointLightComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 AStreetPitch::AStreetPitch()
 {
     PrimaryActorTick.bCanEverTick = false;
-    SceneRoot = CreateDefaultSubobject<USceneComponent>(TEXT("Root")); SetRootComponent(SceneRoot);
+    SceneRoot = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+    SetRootComponent(SceneRoot);
 }
-void AStreetPitch::OnConstruction(const FTransform& Transform) { Super::OnConstruction(Transform); BuildVenue(); }
+
+void AStreetPitch::OnConstruction(const FTransform& Transform)
+{
+    Super::OnConstruction(Transform);
+    BuildVenue();
+}
+
 void AStreetPitch::AddBox(FVector Location, FVector Extent, FLinearColor Color, bool bCollision)
 {
     UStaticMeshComponent* Box = NewObject<UStaticMeshComponent>(this);
     Box->SetupAttachment(SceneRoot);
-    UStaticMesh* Cube=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube"));
+    UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
     if (Cube) Box->SetStaticMesh(Cube);
-    Box->SetRelativeLocation(Location); Box->SetRelativeScale3D(Extent / 50.f);
+    Box->SetRelativeLocation(Location);
+    Box->SetRelativeScale3D(Extent / 50.f);
     Box->SetCollisionEnabled(bCollision ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
-    UMaterialInstanceDynamic* Mat = UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")), this);
-    if (Mat) { Mat->SetVectorParameterValue(TEXT("Color"), Color); Box->SetMaterial(0, Mat); }
-    AddInstanceComponent(Box); Box->RegisterComponent();
+    Box->SetCastShadow(true);
+
+    UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+    UMaterialInstanceDynamic* Mat = Base ? UMaterialInstanceDynamic::Create(Base, this) : nullptr;
+    if (Mat)
+    {
+        Mat->SetVectorParameterValue(TEXT("Color"), Color);
+        Box->SetMaterial(0, Mat);
+    }
+    AddInstanceComponent(Box);
+    Box->RegisterComponent();
 }
+
 void AStreetPitch::BuildVenue()
 {
-    TArray<UActorComponent*> Existing = GetComponentsByClass(UStaticMeshComponent::StaticClass());
-    for (UActorComponent* C : Existing) { C->DestroyComponent(); }
-    FLinearColor Floor(0.075f,0.085f,0.10f,1.f), Wall(0.20f,0.09f,0.07f,1.f), Mark(0.75f,0.82f,0.86f,1.f);
-    if (Venue == EStreetVenue::OldAlley) { Floor=FLinearColor(0.20f,0.14f,0.10f); Wall=FLinearColor(0.40f,0.28f,0.17f); Mark=FLinearColor(0.95f,0.76f,0.48f); }
-    if (Venue == EStreetVenue::CityRooftop) { Floor=FLinearColor(0.025f,0.09f,0.15f); Wall=FLinearColor(0.08f,0.10f,0.14f); Mark=FLinearColor(0.95f,0.18f,0.48f); }
-    AddBox(FVector(0,0,-35), FVector(HalfLength,HalfWidth,35), Floor, true);
-    AddBox(FVector(0,HalfWidth,WallHeight/2), FVector(HalfLength,35,WallHeight/2), Wall, true);
-    AddBox(FVector(0,-HalfWidth,WallHeight/2), FVector(HalfLength,35,WallHeight/2), Wall, true);
-    const float GoalHalf=240.f;
-    const float SideSpan=HalfWidth-GoalHalf;
-    for (float End : {-1.f,1.f})
+    TArray<UActorComponent*> OldMeshes = GetComponentsByClass(UStaticMeshComponent::StaticClass());
+    for (UActorComponent* C : OldMeshes) C->DestroyComponent();
+    TArray<UActorComponent*> OldPoints = GetComponentsByClass(UPointLightComponent::StaticClass());
+    for (UActorComponent* C : OldPoints) C->DestroyComponent();
+    TArray<UActorComponent*> OldSpots = GetComponentsByClass(USpotLightComponent::StaticClass());
+    for (UActorComponent* C : OldSpots) C->DestroyComponent();
+
+    FLinearColor Floor(0.055f, 0.065f, 0.075f, 1.f);
+    FLinearColor Wall(0.075f, 0.085f, 0.095f, 1.f);
+    FLinearColor Metal(0.20f, 0.24f, 0.27f, 1.f);
+    FLinearColor Mark(0.82f, 0.86f, 0.88f, 1.f);
+    FLinearColor Seat(0.12f, 0.15f, 0.18f, 1.f);
+
+    if (Venue == EStreetVenue::OldAlley)
     {
-        AddBox(FVector(End*HalfLength,(GoalHalf+HalfWidth)/2.f,WallHeight/2),FVector(35,SideSpan/2.f,WallHeight/2),Wall,true);
-        AddBox(FVector(End*HalfLength,-(GoalHalf+HalfWidth)/2.f,WallHeight/2),FVector(35,SideSpan/2.f,WallHeight/2),Wall,true);
-        AddBox(FVector(End*(HalfLength+100.f),0,WallHeight/2),FVector(35,GoalHalf,WallHeight/2),Wall,true);
-        AddBox(FVector(End*HalfLength,GoalHalf,WallHeight/2),FVector(24,8,WallHeight/2),Mark,false);
-        AddBox(FVector(End*HalfLength,-GoalHalf,WallHeight/2),FVector(24,8,WallHeight/2),Mark,false);
-        AddBox(FVector(End*HalfLength,0,WallHeight),FVector(24,GoalHalf,12),Mark,false);
+        Floor = FLinearColor(0.20f, 0.14f, 0.10f);
+        Wall = FLinearColor(0.30f, 0.20f, 0.13f);
+        Metal = FLinearColor(0.22f, 0.19f, 0.16f);
+        Mark = FLinearColor(0.95f, 0.76f, 0.48f);
+        Seat = FLinearColor(0.25f, 0.16f, 0.11f);
     }
-    AddBox(FVector(0,0,2), FVector(8,HalfWidth-50,2), Mark, false);
-    AddBox(FVector(0,0,2), FVector(HalfLength-50,8,2), Mark, false);
+    else if (Venue == EStreetVenue::CityRooftop)
+    {
+        Floor = FLinearColor(0.025f, 0.075f, 0.12f);
+        Wall = FLinearColor(0.055f, 0.075f, 0.10f);
+        Metal = FLinearColor(0.12f, 0.17f, 0.21f);
+        Mark = FLinearColor(0.95f, 0.18f, 0.48f);
+        Seat = FLinearColor(0.07f, 0.10f, 0.15f);
+    }
+
+    // Court slab and perimeter walls.
+    AddBox(FVector(0, 0, -35), FVector(HalfLength, HalfWidth, 35), Floor, true);
+    AddBox(FVector(0, HalfWidth, WallHeight / 2), FVector(HalfLength, 35, WallHeight / 2), Wall, true);
+    AddBox(FVector(0, -HalfWidth, WallHeight / 2), FVector(HalfLength, 35, WallHeight / 2), Wall, true);
+
+    const float GoalHalf = 240.f;
+    const float SideSpan = HalfWidth - GoalHalf;
+    for (float End : { -1.f, 1.f })
+    {
+        AddBox(FVector(End * HalfLength, (GoalHalf + HalfWidth) / 2.f, WallHeight / 2), FVector(35, SideSpan / 2.f, WallHeight / 2), Wall, true);
+        AddBox(FVector(End * HalfLength, -(GoalHalf + HalfWidth) / 2.f, WallHeight / 2), FVector(35, SideSpan / 2.f, WallHeight / 2), Wall, true);
+        AddBox(FVector(End * (HalfLength + 100.f), 0, WallHeight / 2), FVector(35, GoalHalf, WallHeight / 2), Wall, true);
+        AddBox(FVector(End * HalfLength, GoalHalf, WallHeight / 2), FVector(24, 8, WallHeight / 2), Mark, false);
+        AddBox(FVector(End * HalfLength, -GoalHalf, WallHeight / 2), FVector(24, 8, WallHeight / 2), Mark, false);
+        AddBox(FVector(End * HalfLength, 0, WallHeight), FVector(24, GoalHalf, 12), Mark, false);
+    }
+
+    // Painted court markings.
+    AddBox(FVector(0, 0, 2), FVector(8, HalfWidth - 50, 2), Mark, false);
+    AddBox(FVector(0, 0, 2), FVector(HalfLength - 50, 8, 2), Mark, false);
+    AddBox(FVector(0, 0, 2), FVector(8, 8, 2), Mark, false);
+
+    // Enclosed steel cage: corner uprights, dense vertical mesh bars and top rails.
+    const float CageTop = WallHeight + 520.f;
+    const float BarRadius = 7.f;
+    for (float X : { -HalfLength, HalfLength })
+    {
+        for (float Y : { -HalfWidth, HalfWidth })
+            AddBox(FVector(X, Y, CageTop / 2.f), FVector(BarRadius, BarRadius, CageTop / 2.f), Metal, true);
+    }
+    for (float Y : { -HalfWidth, HalfWidth })
+    {
+        for (float X = -HalfLength + 100.f; X < HalfLength; X += 110.f)
+            AddBox(FVector(X, Y, CageTop / 2.f), FVector(BarRadius, BarRadius, CageTop / 2.f), Metal, false);
+        AddBox(FVector(0, Y, CageTop), FVector(HalfLength, 10.f, 10.f), Metal, false);
+        for (float Z = WallHeight + 70.f; Z < CageTop; Z += 95.f)
+            AddBox(FVector(0, Y, Z), FVector(HalfLength, 6.f, 6.f), Metal, false);
+    }
+    for (float X : { -HalfLength, HalfLength })
+    {
+        for (float Y = -HalfWidth + 100.f; Y < HalfWidth; Y += 110.f)
+            AddBox(FVector(X, Y, CageTop / 2.f), FVector(BarRadius, BarRadius, CageTop / 2.f), Metal, false);
+        AddBox(FVector(X, 0, CageTop), FVector(10.f, HalfWidth, 10.f), Metal, false);
+    }
+
+    // Compact stepped spectator terraces outside both long sides.
+    for (float Side : { -1.f, 1.f })
+    {
+        for (int32 Tier = 0; Tier < 3; ++Tier)
+        {
+            const float TierY = Side * (HalfWidth + 150.f + Tier * 105.f);
+            const float TierZ = 65.f + Tier * 75.f;
+            AddBox(FVector(0, TierY, TierZ), FVector(HalfLength * 0.88f, 48.f, 32.f), Seat, true);
+            AddBox(FVector(0, TierY - Side * 42.f, TierZ + 38.f), FVector(HalfLength * 0.88f, 8.f, 5.f), Metal, false);
+        }
+    }
+
+    // Four high-mounted floodlights aimed down onto the playing surface.
+    for (float X : { -HalfLength * 0.82f, HalfLength * 0.82f })
+    {
+        for (float Y : { -HalfWidth - 430.f, HalfWidth + 430.f })
+        {
+            const FVector Position(X, Y, CageTop + 220.f);
+            UPointLightComponent* Glow = NewObject<UPointLightComponent>(this);
+            Glow->SetupAttachment(SceneRoot);
+            Glow->SetRelativeLocation(Position);
+            Glow->SetIntensity(18000.f);
+            Glow->SetAttenuationRadius(HalfLength * 1.5f);
+            Glow->SetLightColor(FLinearColor(0.78f, 0.86f, 1.f));
+            Glow->SetCastShadows(true);
+            AddInstanceComponent(Glow);
+            Glow->RegisterComponent();
+
+            USpotLightComponent* Beam = NewObject<USpotLightComponent>(this);
+            Beam->SetupAttachment(SceneRoot);
+            Beam->SetRelativeLocation(Position);
+            Beam->SetRelativeRotation((FVector(0, 0, 100.f) - Position).Rotation());
+            Beam->SetIntensity(42000.f);
+            Beam->SetAttenuationRadius(HalfLength * 1.8f);
+            Beam->SetInnerConeAngle(24.f);
+            Beam->SetOuterConeAngle(48.f);
+            Beam->SetLightColor(FLinearColor(0.88f, 0.92f, 1.f));
+            Beam->SetCastShadows(true);
+            AddInstanceComponent(Beam);
+            Beam->RegisterComponent();
+        }
+    }
 }
