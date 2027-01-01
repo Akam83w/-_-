@@ -53,7 +53,7 @@ void AStreetFootballGameMode::SpawnStreetMatch()
             if (!Player) continue;
             const FStreetRosterEntry& Data=Roster[RosterId];
             Player->Tags.Add(Team==0?FName("Falcons"):FName("Wolves"));
-            Player->PlayerName=Data.Name; Player->Nickname=Data.Nickname; Player->ShirtNumber=RosterId+1; Player->bIsKeeper=Slot==KeeperSlot;
+            Player->PlayerName=Data.Name; Player->Nickname=Data.Nickname; Player->ShirtNumber=RosterId+1; Player->bIsKeeper=Slot==KeeperSlot; Player->MatchStartLocation=P+FVector(0,0,96);
             Player->DribbleSkill=Data.Dribble/100.f; Player->ShotSkill=Data.Shot/100.f; Player->DefenceSkill=Data.Defence/100.f; Player->KeeperSkill=Data.Keeper/100.f;
             Player->MaxRunSpeed=500.f+Data.Speed*1.3f; Player->SprintSpeed=620.f+Data.Speed*1.4f;
             if (Team==0 && Slot==0 && Human) Human->Possess(Player);
