@@ -231,18 +231,25 @@ func show_teams() -> void:
 	home_col.add_theme_constant_override("separation", 8)
 	columns.add_child(home_col)
 	_lbl(home_col, "فريقك", 23, Color(1.0, 0.78, 0.22))
+	var away_buttons: Array[Button] = []
 	var home_group := ButtonGroup.new()
 	for i in G.TEAM_KITS.size():
-		var kit: Dictionary = G.TEAM_KITS[i]
+		var kit_index := i
+		var kit: Dictionary = G.TEAM_KITS[kit_index]
 		var b := Button.new()
 		b.toggle_mode = true
 		b.button_group = home_group
-		b.button_pressed = i == G.home_kit
+		b.button_pressed = kit_index == G.home_kit
 		b.custom_minimum_size = Vector2(330, 52)
 		b.text = "%s   /   %s" % [kit["name"], kit["district"]]
 		b.add_theme_color_override("font_color", kit["shirt"])
 		b.pressed.connect(func() -> void:
-			G.home_kit = i
+			G.home_kit = kit_index
+			if G.away_kit == kit_index:
+				G.away_kit = (kit_index + 1) % G.TEAM_KITS.size()
+			for j in away_buttons.size():
+				away_buttons[j].disabled = j == G.home_kit
+				away_buttons[j].button_pressed = j == G.away_kit
 			_show_players(picked if picked.size() == 5 else [0, 5, 2, 3, 4]))
 		home_col.add_child(b)
 	var away_col := VBoxContainer.new()
@@ -252,16 +259,18 @@ func show_teams() -> void:
 	_lbl(away_col, "الفريق المنافس", 23, Color(0.45, 0.78, 1.0))
 	var away_group := ButtonGroup.new()
 	for i in G.TEAM_KITS.size():
-		var kit: Dictionary = G.TEAM_KITS[i]
+		var kit_index := i
+		var kit: Dictionary = G.TEAM_KITS[kit_index]
 		var b := Button.new()
 		b.toggle_mode = true
 		b.button_group = away_group
-		b.button_pressed = i == G.away_kit
+		b.button_pressed = kit_index == G.away_kit
 		b.custom_minimum_size = Vector2(330, 52)
 		b.text = "%s   /   %s" % [kit["name"], kit["district"]]
 		b.add_theme_color_override("font_color", kit["shirt"])
-		b.disabled = i == G.home_kit
-		b.pressed.connect(func() -> void: G.away_kit = i)
+		b.disabled = kit_index == G.home_kit
+		b.pressed.connect(func() -> void: G.away_kit = kit_index)
+		away_buttons.append(b)
 		away_col.add_child(b)
 	var note := _lbl(panel, "كل طاقم له ألوانه وهويته. بعد الاختيار تحدد خمسة لاعبين من القائمة.", 16, Color(0.72, 0.80, 0.91))
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -398,9 +407,9 @@ func _full_time() -> void:
 	var s: Array = match_node.score
 	var title := "تعادل"
 	if s[0] > s[1]:
-		title = "فاز الصقور!"
+		title = "فاز " + G.TEAM_KITS[G.home_kit]["name"] + "!"
 	elif s[1] > s[0]:
-		title = "فاز الذئاب"
+		title = "فاز " + G.TEAM_KITS[G.away_kit]["name"]
 	var c := _panel(title)
 	var st: Dictionary = match_node.stats
 	var text := "%d  -  %d\n" % [s[0], s[1]]
