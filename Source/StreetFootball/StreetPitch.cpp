@@ -14,8 +14,8 @@ void AStreetPitch::AddBox(FVector Location, FVector Extent, FLinearColor Color, 
 {
     UStaticMeshComponent* Box = NewObject<UStaticMeshComponent>(this);
     Box->SetupAttachment(SceneRoot);
-    static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
-    if (Cube.Succeeded()) Box->SetStaticMesh(Cube.Object);
+    UStaticMesh* Cube=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube"));
+    if (Cube) Box->SetStaticMesh(Cube);
     Box->SetRelativeLocation(Location); Box->SetRelativeScale3D(Extent / 50.f);
     Box->SetCollisionEnabled(bCollision ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
     UMaterialInstanceDynamic* Mat = UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")), this);
@@ -32,7 +32,17 @@ void AStreetPitch::BuildVenue()
     AddBox(FVector(0,0,-35), FVector(HalfLength,HalfWidth,35), Floor, true);
     AddBox(FVector(0,HalfWidth,WallHeight/2), FVector(HalfLength,35,WallHeight/2), Wall, true);
     AddBox(FVector(0,-HalfWidth,WallHeight/2), FVector(HalfLength,35,WallHeight/2), Wall, true);
-    AddBox(FVector(HalfLength,0,WallHeight/2), FVector(35,HalfWidth,WallHeight/2), Wall, true);
-    AddBox(FVector(-HalfLength,0,WallHeight/2), FVector(35,HalfWidth,WallHeight/2), Wall, true);
+    const float GoalHalf=240.f;
+    const float SideSpan=HalfWidth-GoalHalf;
+    for (float End : {-1.f,1.f})
+    {
+        AddBox(FVector(End*HalfLength,(GoalHalf+HalfWidth)/2.f,WallHeight/2),FVector(35,SideSpan/2.f,WallHeight/2),Wall,true);
+        AddBox(FVector(End*HalfLength,-(GoalHalf+HalfWidth)/2.f,WallHeight/2),FVector(35,SideSpan/2.f,WallHeight/2),Wall,true);
+        AddBox(FVector(End*(HalfLength+100.f),0,WallHeight/2),FVector(35,GoalHalf,WallHeight/2),Wall,true);
+        AddBox(FVector(End*HalfLength,GoalHalf,WallHeight/2),FVector(24,8,WallHeight/2),Mark,false);
+        AddBox(FVector(End*HalfLength,-GoalHalf,WallHeight/2),FVector(24,8,WallHeight/2),Mark,false);
+        AddBox(FVector(End*HalfLength,0,WallHeight),FVector(24,GoalHalf,12),Mark,false);
+    }
     AddBox(FVector(0,0,2), FVector(8,HalfWidth-50,2), Mark, false);
+    AddBox(FVector(0,0,2), FVector(HalfLength-50,8,2), Mark, false);
 }
