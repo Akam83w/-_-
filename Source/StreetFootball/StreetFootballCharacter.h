@@ -8,7 +8,7 @@ class STREETFOOTBALL_API AStreetFootballCharacter : public ACharacter
 {
     GENERATED_BODY()
 public:
-    AStreetFootballCharacter();
+    AStreetFootballCharacter();\n    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Camera") TObjectPtr<class USpringArmComponent> CameraBoom;\n    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Camera") TObjectPtr<class UCameraComponent> FollowCamera;
     virtual void Tick(float DeltaSeconds) override;
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Footballer") float Acceleration = 1100.f;
