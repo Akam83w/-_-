@@ -4,6 +4,8 @@
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "Components/SphereComponent.h"
+#include "Engine/World.h"
+#include "TimerManager.h"
 
 AStreetFootballMatchManager::AStreetFootballMatchManager()
 {
@@ -40,7 +42,7 @@ void AStreetFootballMatchManager::Tick(float DeltaSeconds)
         const FVector BP=Ball->GetActorLocation();
         if (FMath::Abs(BP.Y)<GoalHalfWidth && BP.Z<260.f && FMath::Abs(BP.X)>CourtHalfLength)
         {
-            if (BP.X>0.f) ++FalconsScore; else ++WolvesScore;
+            if (BP.X>0.f) { ++FalconsScore; AddSurgePoints(0,5.f); } else { ++WolvesScore; AddSurgePoints(1,5.f); }
             BallOwner=nullptr; Ball->ResetBall(FVector(0,0,110));
             if ((GoalLimit>0 && (FalconsScore>=GoalLimit || WolvesScore>=GoalLimit)) || (bGoldenGoal && FalconsScore!=WolvesScore)) bMatchOver=true;
             else { for (AStreetFootballCharacter* P : GetPlayers()) { FVector L=P->GetActorLocation(); L.X*= -0.85f; P->SetActorLocation(L); } }
@@ -130,7 +132,7 @@ void AStreetFootballMatchManager::PerformSkill(AStreetFootballCharacter* Player,
     else if (SkillName==FName("elastico")) Player->LaunchCharacter(Side*FMath::Lerp(-180.f,420.f,.5f)+Forward*Speed*.25f,true,false);
     else if (SkillName==FName("rainbow")) { Ball->SetHeld(false); Ball->Kick(Forward,850.f,.42f); BallOwner=nullptr; }
     else Player->LaunchCharacter(Forward*Speed*.35f+Side*120.f,true,false);
-    const float Gain=FName("stepover")==LastSkill[Team]?1.5f:3.f;
+    const float Gain=SkillName==LastSkill[Team]?1.5f:3.f;
     AddSurgePoints(Team,Gain*(.7f+Player->DribbleSkill*.4f)); LastSkill[Team]=SkillName; SkillCooldown=.5f;
     Player->CurrentStreetSkill=SkillName;
 }
@@ -156,5 +158,10 @@ void AStreetFootballMatchManager::ActivateGamebreaker(AStreetFootballCharacter* 
     if (!Player || BallOwner!=Player) return;
     float& Meter=TeamOf(Player)==0?FalconsSurge:WolvesSurge;
     if (Meter<SurgeThreshold) return;
-    Meter=0.f; ShootBall(Player,1.f,Player->GetActorRightVector().Y>=0.f?1.f:-1.f);
+    Meter=0.f;
+    UGameplayStatics::SetGlobalTimeDilation(GetWorld(),0.35f);
+    TWeakObjectPtr<UWorld> WeakWorld=GetWorld();
+    FTimerHandle RestoreHandle;
+    GetWorld()->GetTimerManager().SetTimer(RestoreHandle,[WeakWorld]() { if (WeakWorld.IsValid()) UGameplayStatics::SetGlobalTimeDilation(WeakWorld.Get(),1.f); },0.9f,false);
+    ShootBall(Player,1.f,Player->GetActorRightVector().Y>=0.f?1.f:-1.f);
 }
