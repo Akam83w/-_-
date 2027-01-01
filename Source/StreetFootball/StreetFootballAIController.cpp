@@ -16,6 +16,7 @@ void AStreetFootballAIController::ThinkStreetTactics()
 {
     AStreetFootballCharacter* Self = Cast<AStreetFootballCharacter>(GetPawn());
     if (!Self || !GetWorld()) return;
+    SetControlRotation(FRotator::ZeroRotator);
     AStreetFootballMatchManager* Manager=Cast<AStreetFootballMatchManager>(UGameplayStatics::GetActorOfClass(GetWorld(),AStreetFootballMatchManager::StaticClass()));
     AStreetBall* Ball=Cast<AStreetBall>(UGameplayStatics::GetActorOfClass(GetWorld(),AStreetBall::StaticClass()));
     if (!Ball || !Manager) return;
