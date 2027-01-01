@@ -16,6 +16,7 @@ var _cur := {}
 var _tgt := {}
 var _hip_rest := Vector3.ZERO
 var _foot_rest := 0.0
+var _leg_rest := {}  # per side: hip joint, thigh/shin lengths and rest angles
 var _t := 0.0
 
 
@@ -34,6 +35,15 @@ func setup(info: Dictionary, shirt: Color, shorts: Color, trim: Color, number: i
 		var b := skel.get_bone_global_rest(_id["farm_" + side]).origin
 		var s := 1.0 if side == "L" else -1.0
 		_down[side] = Quaternion((b - a).normalized(), Vector3(s * 0.2, -0.98, 0.0).normalized())
+	for side in ["L", "R"]:
+		var hip := skel.get_bone_global_rest(_id["thigh_" + side]).origin
+		var knee := skel.get_bone_global_rest(_id["shin_" + side]).origin
+		var ankle := skel.get_bone_global_rest(_id["foot_" + side]).origin
+		_leg_rest[side] = {"hip": hip, "ankle": ankle,
+			"a": Vector2(knee.z - hip.z, knee.y - hip.y).length(),
+			"b": Vector2(ankle.z - knee.z, ankle.y - knee.y).length(),
+			"ta": atan2(knee.z - hip.z, hip.y - knee.y),
+			"sa": atan2(ankle.z - knee.z, knee.y - ankle.y)}
 	var colours := {"skin": info["skin"], "jersey": shirt, "shorts": shorts, "socks": trim,
 		"boots": Color(0.05, 0.05, 0.06), "hair": info["hair"], "eyes": Color.WHITE}
 	if number % 2 == 0:
@@ -51,7 +61,7 @@ func setup(info: Dictionary, shirt: Color, shorts: Color, trim: Color, number: i
 			m.vertex_color_use_as_albedo = true
 			m.vertex_color_is_srgb = true
 			m.roughness = {"skin": 0.54, "jersey": 0.72, "shorts": 0.78, "boots": 0.28, "hair": 0.68, "eyes": 0.12}.get(key, 0.82)
-			m.specular = 0.32 if key == "skin" else 0.48
+			m.metallic_specular = 0.32 if key == "skin" else 0.48
 			if key == "jersey" or key == "skin":
 				m.rim_enabled = true
 				m.rim = 0.35
@@ -65,7 +75,7 @@ func setup(info: Dictionary, shirt: Color, shorts: Color, trim: Color, number: i
 				m.rim_tint = 0.35
 			if key == "eyes":
 				m.metallic = 0.05
-				m.specular = 0.7
+				m.metallic_specular = 0.7
 			(mi as MeshInstance3D).set_surface_override_material(i, m)
 	_add_label(str(number), Vector3(0, 0.04, -0.19), PI, 96, trim)
 	_add_label(str(number), Vector3(0.08, 0.06, 0.197), 0.0, 40, trim)
@@ -124,6 +134,68 @@ func _torso(lean: float, twist := 0.0, side := 0.0) -> void:
 	_tgt["head"] = _rx(-lean * 0.35) * _ry(-twist * 0.4)
 
 
+## Feet follow the ground: while planted, a foot travels backwards (relative to the body)
+## exactly as fast as the body travels forwards. Returns how far the hips must drop.
+func _gait(speed: float, dir: Vector2) -> float:
+	var h: float = body.scale.y
+	var cycle := _cycle_length(speed)
+	var duty := _duty(speed)
+	var travel := duty * cycle / h  # distance covered by a planted foot, model units
+	var feet := {}
+	var drop := 0.05
+	for side in ["L", "R"]:
+		var u := fposmod(phase / TAU + (0.0 if side == "L" else 0.5), 1.0)
+		var along := 0.0
+		var lift := 0.0
+		var pitch := 0.0
+		if u < duty:  # stance
+			along = travel * (0.5 - u / duty)
+		else:  # swing: starts and ends at ground speed, so touch-down does not skid
+			var k := (u - duty) / (1.0 - duty)
+			var m := -travel / duty * (1.0 - duty)
+			var k2 := k * k
+			var k3 := k2 * k
+			along = (2 * k3 - 3 * k2 + 1) * (-travel * 0.5) + (k3 - 2 * k2 + k) * m \
+					+ (-2 * k3 + 3 * k2) * (travel * 0.5) + (k3 - k2) * m
+			lift = pow(sin(PI * k), 1.2) * lerpf(0.09, 0.38, clampf((speed - 1.5) / 6.0, 0.0, 1.0))
+			pitch = sin(PI * k) * 0.5
+		feet[side] = [along, lift, pitch]
+		if u < duty:
+			var r: Dictionary = _leg_rest[side]
+			var reach: float = (r["a"] + r["b"]) * 0.985
+			var z: float = along * dir.y
+			var x: float = along * dir.x
+			var standing: float = r["hip"].y - r["ankle"].y
+			drop = maxf(drop, standing - sqrt(maxf(0.1, reach * reach - z * z - x * x)))
+	for side in ["L", "R"]:
+		var r: Dictionary = _leg_rest[side]
+		var along: float = feet[side][0]
+		var x: float = along * dir.x
+		var down: float = r["hip"].y - drop - (r["ankle"].y + feet[side][1])
+		var roll := atan2(x, down)  # sideways part of the step
+		var dz: float = r["ankle"].z - r["hip"].z + along * dir.y
+		var dy := sqrt(down * down + x * x)
+		var a: float = r["a"]
+		var b: float = r["b"]
+		var c := clampf(sqrt(dz * dz + dy * dy), absf(a - b) + 0.01, a + b - 0.002)
+		var thigh := atan2(dz, dy) + acos(clampf((a * a + c * c - b * b) / (2 * a * c), -1.0, 1.0))
+		var bend := PI - acos(clampf((a * a + b * b - c * c) / (2 * a * b), -1.0, 1.0))
+		var hip_d: float = thigh - r["ta"]
+		var knee_d: float = bend - (r["ta"] - r["sa"])
+		_tgt["thigh_" + side] = _rz(roll) * _rx(-hip_d)
+		_tgt["shin_" + side] = _rx(knee_d)
+		_tgt["foot_" + side] = _rx(hip_d - knee_d + feet[side][2]) * _rz(-roll)
+	return drop
+
+
+func _cycle_length(speed: float) -> float:
+	return clampf(0.95 + speed * 0.36, 1.2, 3.7)  # metres per full cycle (two steps)
+
+
+func _duty(speed: float) -> float:
+	return clampf(0.66 - speed * 0.065, 0.22, 0.6)  # share of the cycle a foot is planted
+
+
 ## state: move / kick / skill / tackle / slide / stumble / dive / celebrate
 func animate(delta: float, speed: float, state: String, st: float, extra: Dictionary) -> void:
 	_t += delta
@@ -135,14 +207,14 @@ func animate(delta: float, speed: float, state: String, st: float, extra: Dictio
 	var run := clampf(speed / 7.5, 0.0, 1.0)
 	var move := clampf(speed / 1.2, 0.0, 1.0)
 	# stride length grows with speed, so cadence stays human
-	phase = fmod(phase + delta * speed / (0.75 + 1.35 * run) * PI, TAU)
+	phase = fmod(phase + delta * speed / _cycle_length(speed) * TAU, TAU)
 
 	# locomotion base pose
 	var ready := 1.0 - move
 	var breathe := sin(_t * 2.2) * 0.015
 	var amp := (0.38 + 0.55 * run) * move
 	for side in ["L", "R"]:
-		var p := phase + (0.0 if side == "L" else PI)
+		var p := PI * 0.5 - phase + (0.0 if side == "L" else PI)
 		var hip := sin(p) * amp + 0.12 * run + 0.2 * ready
 		var lift := maxf(0.0, cos(p))
 		var knee := (0.18 + lift * (0.7 + 1.35 * run)) * move + 0.34 * ready
@@ -257,9 +329,16 @@ func animate(delta: float, speed: float, state: String, st: float, extra: Dictio
 			_arm("L", -0.5, 0.85, 0.9)
 			_arm("R", -0.5, 0.85, 0.9)
 
+	var walking := state == "move" and speed > 0.6
+	if walking:
+		hip_offset.y = -_gait(speed, extra.get("move_dir", Vector2(0, 1)))
+		grounded = false
 	var w := 1.0 - exp(-blend * delta)
 	for b in BONES:
-		_cur[b] = (_cur[b] as Quaternion).slerp(_tgt.get(b, Quaternion.IDENTITY), w)
+		# legs must not lag behind the gait, otherwise the feet skate
+		var leg: bool = b.begins_with("thigh") or b.begins_with("shin") or b.begins_with("foot")
+		var wb := 1.0 if walking and leg and st > 0.15 else w
+		_cur[b] = (_cur[b] as Quaternion).slerp(_tgt.get(b, Quaternion.IDENTITY), wb)
 		skel.set_bone_pose_rotation(_id[b], _cur[b])
 	var hips_id: int = _id["hips"]
 	skel.set_bone_pose_position(hips_id, _hip_rest)

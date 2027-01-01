@@ -91,7 +91,7 @@ func _reference_panel(path: String, size: Vector2, pos: Vector3) -> void:
 	mat.emission_enabled = true
 	mat.emission_texture = tex
 	mat.emission = Color(0.78, 0.86, 1.0)
-	mat.emission_energy_multiplier = 0.24
+	mat.emission_energy_multiplier = 0.08
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_quad(size, pos, 0.0, mat)
 
@@ -112,17 +112,9 @@ func _environment() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = v["lamp"].lerp(Color(0.48, 0.54, 0.72), 0.35)
-	env.ambient_light_energy = 0.72
+	env.ambient_light_energy = 0.55
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.18
-	env.glow_enabled = true
-	env.glow_intensity = 0.28
-	env.glow_bloom = 0.08
-	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
-	env.adjustment_enabled = true
-	env.adjustment_brightness = 1.04
-	env.adjustment_contrast = 1.08
-	env.adjustment_saturation = 1.12
+	env.tonemap_exposure = 1.05
 	env.fog_enabled = true
 	env.fog_light_color = sm.sky_horizon_color
 	env.fog_density = 0.0045
@@ -195,7 +187,7 @@ func _lights() -> void:
 	var lamp: Color = v["lamp"]
 	var key := DirectionalLight3D.new()
 	key.light_color = lamp
-	key.light_energy = 1.18
+	key.light_energy = 0.95
 	key.rotation = Vector3(deg_to_rad(-52), deg_to_rad(-38), 0)
 	key.shadow_enabled = true
 	key.directional_shadow_max_distance = 55.0
@@ -203,7 +195,7 @@ func _lights() -> void:
 	add_child(key)
 	var fill := DirectionalLight3D.new()
 	fill.light_color = v["accent"]
-	fill.light_energy = 0.38
+	fill.light_energy = 0.26
 	fill.rotation = Vector3(deg_to_rad(-25), deg_to_rad(140), 0)
 	add_child(fill)
 	var pole := _mat(Color(0.12, 0.13, 0.15), 0.4, 0.7)
@@ -218,9 +210,9 @@ func _lights() -> void:
 			var o := OmniLight3D.new()
 			o.position = base + Vector3(0, 6.5, -sz * 3.0)
 			o.light_color = lamp
-			o.light_energy = 2.4
-			o.omni_range = 19.0
-			o.omni_attenuation = 0.9
+			o.light_energy = 1.4
+			o.omni_range = 17.0
+			o.omni_attenuation = 1.1
 			add_child(o)
 
 
@@ -256,7 +248,7 @@ func _props() -> void:
 	# strings of bulbs, benches, barrels and containers around the cage
 	var bulb := _mat(Color(1.0, 0.75, 0.4), 0.5, 0.0, 3.0)
 	var wire := _mat(Color(0.02, 0.02, 0.02))
-	var board := _mat(v["accent"], 0.36, 0.12, 1.25)
+	var board := _mat(v["accent"] * 0.35, 0.36, 0.12, 0.5)
 	_reference_panel("res://assets/players/1798776534929.jpg", Vector2(7.2, 4.0),
 			Vector3(-9.8, 3.8, -G.HALF_W - 0.48))
 	_reference_panel("res://assets/players/1798776536241.jpg", Vector2(7.2, 4.0),

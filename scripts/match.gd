@@ -641,7 +641,7 @@ func _keeper_ai(p: Footballer, delta: float) -> void:
 				p.face_towards(p.position + Vector3(out, 0, 0))
 				var local_dir := signf(side) * (1.0 if out > 0 else -1.0) * -1.0
 				var reach := clampf(absf(side) / maxf(t, 0.15), 0.0, 4.0 + p.info["gk"] * 0.035)
-				p.set_state("dive", 1.15, {"dir": -local_dir, "height": y})
+				p.set_state("dive", 1.15, {"dir": local_dir, "height": y})
 				p.vel = Vector3(0, 0, signf(side) * reach)
 				return
 		_try_save(p)

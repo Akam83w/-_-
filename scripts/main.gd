@@ -42,6 +42,7 @@ func _clear_ui() -> void:
 
 
 func _clear_world() -> void:
+	Engine.time_scale = 1.0  # a Street Surge may have been interrupted
 	if world:
 		remove_child(world)
 		world.queue_free()

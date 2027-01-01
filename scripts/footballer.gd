@@ -142,4 +142,7 @@ func animate(delta: float) -> void:
 		anim = "ready_keeper"
 	var data := extra.duplicate()
 	data["dur"] = state_dur
+	var local := vel.rotated(Vector3.UP, -yaw)
+	if local.length() > 0.1:
+		data["move_dir"] = Vector2(local.x, local.z).normalized()
 	model.animate(delta, vel.length(), anim, state_t, data)
