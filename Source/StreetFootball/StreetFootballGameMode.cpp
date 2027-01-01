@@ -3,7 +3,17 @@
 #include "StreetBall.h"
 #include "Engine/World.h"
 
-AStreetFootballGameMode::AStreetFootballGameMode() {}
+AStreetFootballGameMode::AStreetFootballGameMode()
+{
+    DefaultPawnClass = AStreetFootballCharacter::StaticClass();
+    FootballerClass = AStreetFootballCharacter::StaticClass();
+    BallClass = AStreetBall::StaticClass();
+}
+void AStreetFootballGameMode::BeginPlay()
+{
+    Super::BeginPlay();
+    SpawnStreetMatch();
+}
 void AStreetFootballGameMode::SpawnStreetMatch()
 {
     if (!GetWorld() || !FootballerClass) return;
