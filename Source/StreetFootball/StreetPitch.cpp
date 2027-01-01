@@ -1,6 +1,7 @@
 #include "StreetPitch.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -157,9 +158,67 @@ void AStreetPitch::BuildVenue()
         }
     }
 
-    // Photo-inspired crowd terraces, pitch-side ad boards and event flag placeholders.
+    // Instanced low-detail spectator silhouettes: hundreds of figures at low draw-call cost.
+    UStaticMesh* BodyMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+    UStaticMesh* HeadMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+    UMaterialInterface* CrowdBase = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+    const FLinearColor JerseyColors[5] = {
+        FLinearColor(0.12f, 0.22f, 0.38f), FLinearColor(0.62f, 0.12f, 0.10f),
+        FLinearColor(0.72f, 0.68f, 0.52f), FLinearColor(0.12f, 0.34f, 0.24f),
+        FLinearColor(0.28f, 0.25f, 0.32f)
+    };
+    UInstancedStaticMeshComponent* CrowdBodies[5] = {};
+    for (int32 ColorIndex = 0; ColorIndex < 5; ++ColorIndex)
+    {
+        CrowdBodies[ColorIndex] = NewObject<UInstancedStaticMeshComponent>(this);
+        CrowdBodies[ColorIndex]->SetupAttachment(SceneRoot);
+        CrowdBodies[ColorIndex]->SetStaticMesh(BodyMesh);
+        CrowdBodies[ColorIndex]->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        CrowdBodies[ColorIndex]->SetCastShadow(false);
+        if (CrowdBase)
+        {
+            UMaterialInstanceDynamic* CrowdMat = UMaterialInstanceDynamic::Create(CrowdBase, this);
+            CrowdMat->SetVectorParameterValue(TEXT("Color"), JerseyColors[ColorIndex]);
+            CrowdBodies[ColorIndex]->SetMaterial(0, CrowdMat);
+        }
+        AddInstanceComponent(CrowdBodies[ColorIndex]);
+        CrowdBodies[ColorIndex]->RegisterComponent();
+    }
+    UInstancedStaticMeshComponent* CrowdHeads = NewObject<UInstancedStaticMeshComponent>(this);
+    CrowdHeads->SetupAttachment(SceneRoot);
+    CrowdHeads->SetStaticMesh(HeadMesh);
+    CrowdHeads->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    CrowdHeads->SetCastShadow(false);
+    if (CrowdBase)
+    {
+        UMaterialInstanceDynamic* SkinMat = UMaterialInstanceDynamic::Create(CrowdBase, this);
+        SkinMat->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.48f, 0.32f, 0.23f));
+        CrowdHeads->SetMaterial(0, SkinMat);
+    }
+    AddInstanceComponent(CrowdHeads);
+    CrowdHeads->RegisterComponent();
+
+    FRandomStream CrowdRandom(7319);
     for (float Side : { -1.f, 1.f })
     {
+        for (int32 Tier = 0; Tier < 3; ++Tier)
+        {
+            const float TierY = Side * (HalfWidth + 150.f + Tier * 105.f);
+            const float TierZ = 65.f + Tier * 75.f;
+            for (int32 Person = 0; Person < 28; ++Person)
+            {
+                const float X = -HalfLength * 0.82f + (2.f * HalfLength * 0.82f) * Person / 27.f;
+                const float Y = TierY + Side * 68.f + CrowdRandom.FRandRange(-18.f, 18.f);
+                const float Z = TierZ + 84.f + CrowdRandom.FRandRange(-5.f, 8.f);
+                const float Scale = CrowdRandom.FRandRange(0.88f, 1.12f);
+                const int32 Jersey = CrowdRandom.RandRange(0, 4);
+                CrowdBodies[Jersey]->AddInstance(FTransform(
+                    FRotator(0.f, CrowdRandom.FRandRange(-9.f, 9.f), 0.f),
+                    FVector(X, Y, Z), FVector(0.25f * Scale, 0.25f * Scale, 0.48f * Scale)));
+                CrowdHeads->AddInstance(FTransform(FRotator::ZeroRotator,
+                    FVector(X, Y, Z + 55.f * Scale), FVector(0.20f * Scale)));
+            }
+        }
         for (int32 Panel = 0; Panel < 8; ++Panel)
         {
             const float X = -HalfLength * 0.82f + Panel * (HalfLength * 1.64f / 7.f);
