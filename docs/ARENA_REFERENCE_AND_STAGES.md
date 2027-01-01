@@ -11,7 +11,7 @@ The uploaded photograph is the visual target: a compact enclosed hard-court, ele
 5. WarehouseNight — industrial tournament venue with warm accent palette and event flags.
 6. NeonCourt — cool neon night court.
 
-The venue is currently selected through the Venue property on AStreetFootballGameMode / AStreetPitch in Unreal Editor. A player-facing arena selection menu and save-selection flow are not implemented yet.
+The default venue is now RigaArena to match the supplied photo more closely. The venue can still be changed through the Venue property on AStreetFootballGameMode / AStreetPitch in Unreal Editor. A player-facing arena selection menu and save-selection flow are not implemented yet.
 
 ## What this code update actually adds
 The venue enum has six choices. The procedural blockout adds palette variants, pitch-side advertising-board blocks and event-flag pole/banner placeholders. All remain basic Unreal cube geometry. This is not yet photorealistic art, cloth simulation, readable sponsor textures, crowd characters, smoke effects, PBR court materials or final stadium assets.
