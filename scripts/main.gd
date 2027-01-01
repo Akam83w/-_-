@@ -369,10 +369,69 @@ func show_venue() -> void:
 				G.venue = i
 				_backdrop()
 				_show_players(picked))
-	var start := _btn(c, "انطلق!", func() -> void: start_match(false), 520)
-	start.add_theme_font_size_override("font_size", 30)
+	var start := _btn(c, "معاينة المواجهة  →", show_match_intro, 520)
+	start.add_theme_font_size_override("font_size", 27)
 	start.grab_focus()
 	_btn(c, "رجوع", show_squad, 520)
+
+
+func show_match_intro() -> void:
+	screen = "intro"
+	_clear_ui()
+	if world == null:
+		_backdrop()
+	_show_players(G.team_home)
+	var home: Dictionary = G.TEAM_KITS[G.home_kit]
+	var away: Dictionary = G.TEAM_KITS[G.away_kit]
+	var venue_info: Dictionary = G.VENUES[G.venue]
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui_root.add_child(center)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(760, 0)
+	var skin := StyleBoxFlat.new()
+	skin.bg_color = Color(0.012, 0.022, 0.042, 0.94)
+	skin.border_color = Color(0.95, 0.68, 0.16, 0.9)
+	skin.set_border_width_all(2)
+	skin.set_corner_radius_all(12)
+	skin.set_content_margin_all(30)
+	panel.add_theme_stylebox_override("panel", skin)
+	center.add_child(panel)
+	var c := VBoxContainer.new()
+	c.add_theme_constant_override("separation", 15)
+	panel.add_child(c)
+	var eyebrow := _lbl(c, "STREET LEAGUE  /  MATCH NIGHT", 16, Color(0.35, 0.82, 0.96))
+	eyebrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var heading := _lbl(c, "تقديم المواجهة", 34, Color(1.0, 0.78, 0.22))
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var teams := HBoxContainer.new()
+	teams.alignment = BoxContainer.ALIGNMENT_CENTER
+	teams.add_theme_constant_override("separation", 32)
+	c.add_child(teams)
+	var home_label := _lbl(teams, home["name"] + "\\n" + home["tag"], 27, home["shirt"])
+	home_label.custom_minimum_size.x = 250
+	home_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var versus := _lbl(teams, "VS", 30, Color.WHITE)
+	versus.custom_minimum_size.x = 90
+	versus.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var away_label := _lbl(teams, away["name"] + "\\n" + away["tag"], 27, away["shirt"])
+	away_label.custom_minimum_size.x = 250
+	away_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var venue_label := _lbl(c, "الساحة: " + venue_info["name"] + "  —  " + venue_info["desc"], 18, Color(0.76, 0.84, 0.95))
+	venue_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var roster_names := PackedStringArray()
+	for player_id in G.team_home:
+		roster_names.append(G.ROSTER[player_id]["name"] + " «" + G.ROSTER[player_id]["nick"] + "»")
+	var lineup := _lbl(c, "تشكيلتك: " + "  •  ".join(roster_names), 17, Color(0.9, 0.92, 0.96))
+	lineup.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lineup.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var hint := _lbl(c, "خمسة لاعبين • مباراة إلى 7 أهداف • ساحة الشوارع", 16, Color(0.55, 0.68, 0.82))
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var enter := _btn(c, "دخول الساحة  →", func() -> void: start_match(false), 500)
+	enter.custom_minimum_size.y = 68
+	enter.add_theme_font_size_override("font_size", 28)
+	enter.grab_focus()
+	_btn(c, "العودة لتغيير الملعب", show_venue, 500)
 
 
 func start_match(demo: bool) -> void:
