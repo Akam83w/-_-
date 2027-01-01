@@ -26,6 +26,15 @@ const VENUES := [
 	{"name": "سطح المدينة", "desc": "عشب صناعي أزرق فوق ناطحات السحاب", "ground": Color(0.03, 0.10, 0.17), "paint": Color(0.05, 0.16, 0.25), "line": Color(0.95, 0.97, 1.0), "wall": Color(0.09, 0.10, 0.13), "accent": Color(1.0, 0.2, 0.55), "sky": Color(0.02, 0.01, 0.06), "lamp": Color(0.90, 0.88, 1.0), "wet": 0.25},
 ]
 
+const TEAM_KITS := [
+	{"name": "الصقور", "tag": "FALCONS", "district": "الحي الشرقي", "shirt": Color(0.72, 0.045, 0.075), "shorts": Color(0.035, 0.045, 0.065), "trim": Color(0.98, 0.72, 0.18), "keeper": Color(0.96, 0.58, 0.04)},
+	{"name": "الذئاب", "tag": "WOLVES", "district": "الميناء القديم", "shirt": Color(0.88, 0.90, 0.92), "shorts": Color(0.035, 0.10, 0.24), "trim": Color(0.20, 0.62, 0.95), "keeper": Color(0.04, 0.58, 0.37)},
+	{"name": "العاصفة", "tag": "STORM", "district": "وسط المدينة", "shirt": Color(0.035, 0.25, 0.62), "shorts": Color(0.025, 0.045, 0.10), "trim": Color(0.25, 0.82, 0.98), "keeper": Color(0.92, 0.30, 0.08)},
+	{"name": "النمور", "tag": "TIGERS", "district": "السوق الليلي", "shirt": Color(0.96, 0.48, 0.035), "shorts": Color(0.075, 0.065, 0.055), "trim": Color(1.0, 0.83, 0.32), "keeper": Color(0.42, 0.16, 0.62)}
+]
+
+var home_kit := 0
+var away_kit := 1
 var team_home: Array = [0, 1, 2, 3, 4]
 var venue := 0
 var match_seconds := 180.0
