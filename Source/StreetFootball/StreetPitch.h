@@ -4,7 +4,15 @@
 #include "StreetPitch.generated.h"
 
 UENUM(BlueprintType)
-enum class EStreetVenue : uint8 { IronYard, OldAlley, CityRooftop };
+enum class EStreetVenue : uint8
+{
+    IronYard,
+    OldAlley,
+    CityRooftop,
+    RigaArena,
+    WarehouseNight,
+    NeonCourt
+};
 UCLASS()
 class STREETFOOTBALL_API AStreetPitch : public AActor
 {
