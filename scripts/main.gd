@@ -112,8 +112,9 @@ func _show_players(ids: Array) -> void:
 	for i in ids.size():
 		var m := PlayerModel.new()
 		world.add_child(m)
-		var shirt := Color(0.95, 0.62, 0.03) if i == gk else Color(0.72, 0.05, 0.07)
-		m.setup(G.ROSTER[ids[i]], shirt, Color(0.05, 0.05, 0.07), Color(0.95, 0.76, 0.2), i + 1)
+		var kit: Dictionary = G.TEAM_KITS[G.home_kit]
+		var shirt: Color = kit["keeper"] if i == gk else kit["shirt"]
+		m.setup(G.ROSTER[ids[i]], shirt, kit["shorts"], kit["trim"], i + 1)
 		m.position = spots[i]
 		m.rotation.y = -spots[i].x * 0.12
 		showcase.append(m)
@@ -140,19 +141,62 @@ func show_menu() -> void:
 	Engine.time_scale = 1.0
 	_clear_ui()
 	_backdrop()
-	_show_players([0, 5, 2])
-	var c := _column(430, 90)
-	_lbl(c, "STREET FOOTBALL", 44, Color(1.0, 0.76, 0.12))
-	_lbl(c, "كرة الشوارع  ·  خمسة ضد خمسة", 22, Color(0.8, 0.88, 1.0))
+	_show_players([0, 5, 2, 3, 4])
+	var eyebrow := _lbl(ui_root, "UNDERGROUND  /  STREET LEAGUE", 16, Color(0.35, 0.82, 0.96))
+	eyebrow.anchor_left = 0.06
+	eyebrow.anchor_top = 0.12
+	eyebrow.anchor_right = 0.58
+	eyebrow.anchor_bottom = 0.12
+	eyebrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	eyebrow.offset_bottom = 30
+	var title := _lbl(ui_root, "STREET\nFOOTBALL", 62, Color(1.0, 0.78, 0.22))
+	title.anchor_left = 0.06
+	title.anchor_top = 0.20
+	title.anchor_right = 0.60
+	title.anchor_bottom = 0.20
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	title.offset_bottom = 150
+	var subtitle := _lbl(ui_root, "كرة الشوارع  |  العب بأسلوبك", 24, Color(0.88, 0.92, 1.0))
+	subtitle.anchor_left = 0.06
+	subtitle.anchor_top = 0.43
+	subtitle.anchor_right = 0.60
+	subtitle.anchor_bottom = 0.43
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	subtitle.offset_bottom = 42
+	var panel := PanelContainer.new()
+	panel.anchor_left = 1.0
+	panel.anchor_right = 1.0
+	panel.anchor_top = 0.5
+	panel.anchor_bottom = 0.5
+	panel.offset_left = -500
+	panel.offset_right = -54
+	panel.offset_top = -235
+	panel.offset_bottom = 235
+	var skin := StyleBoxFlat.new()
+	skin.bg_color = Color(0.015, 0.025, 0.045, 0.91)
+	skin.border_color = Color(0.95, 0.68, 0.16, 0.8)
+	skin.set_border_width_all(1)
+	skin.border_width_left = 5
+	skin.set_corner_radius_all(10)
+	skin.set_content_margin_all(28)
+	panel.add_theme_stylebox_override("panel", skin)
+	ui_root.add_child(panel)
+	var c := VBoxContainer.new()
+	c.add_theme_constant_override("separation", 15)
+	panel.add_child(c)
+	_lbl(c, "ليلتك. ملعبك. فريقك.", 30, Color(1.0, 0.78, 0.22))
+	_lbl(c, "اختر طاقمك وادخل الساحة.", 19, Color(0.72, 0.80, 0.91))
 	var gap := Control.new()
-	gap.custom_minimum_size.y = 40
+	gap.custom_minimum_size.y = 22
 	c.add_child(gap)
-	var play := _btn(c, "ابدأ المباراة", show_squad)
+	var play := _btn(c, "ابدأ مشوار الشوارع  →", show_teams, 350)
+	play.custom_minimum_size.y = 68
+	play.add_theme_font_size_override("font_size", 25)
 	play.grab_focus()
-	_btn(c, "مباراة استعراضية (مشاهدة)", func() -> void: start_match(true))
-	_btn(c, "طريقة اللعب", show_help)
+	_btn(c, "مباراة استعراضية", func() -> void: start_match(true), 350)
+	_btn(c, "طريقة اللعب", show_help, 350)
 	if not OS.has_feature("web"):
-		_btn(c, "خروج", func() -> void: get_tree().quit())
+		_btn(c, "خروج", func() -> void: get_tree().quit(), 350)
 
 
 func show_help() -> void:
@@ -169,6 +213,60 @@ func show_help() -> void:
 		var l := _lbl(c, line, 20)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_btn(c, "رجوع", show_menu).grab_focus()
+
+
+func show_teams() -> void:
+	screen = "teams"
+	_clear_ui()
+	if world == null:
+		_backdrop()
+	_show_players(picked if picked.size() == 5 else [0, 5, 2, 3, 4])
+	var panel := _panel("اختيار طاقم الشوارع")
+	_lbl(panel, "اختر فريقك والخصم قبل تحديد التشكيلة", 18, Color(0.72, 0.82, 0.94)).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 28)
+	panel.add_child(columns)
+	var home_col := VBoxContainer.new()
+	home_col.custom_minimum_size.x = 340
+	home_col.add_theme_constant_override("separation", 8)
+	columns.add_child(home_col)
+	_lbl(home_col, "فريقك", 23, Color(1.0, 0.78, 0.22))
+	var home_group := ButtonGroup.new()
+	for i in G.TEAM_KITS.size():
+		var kit: Dictionary = G.TEAM_KITS[i]
+		var b := Button.new()
+		b.toggle_mode = true
+		b.button_group = home_group
+		b.button_pressed = i == G.home_kit
+		b.custom_minimum_size = Vector2(330, 52)
+		b.text = "%s   /   %s" % [kit["name"], kit["district"]]
+		b.add_theme_color_override("font_color", kit["shirt"])
+		b.pressed.connect(func() -> void:
+			G.home_kit = i
+			_show_players(picked if picked.size() == 5 else [0, 5, 2, 3, 4]))
+		home_col.add_child(b)
+	var away_col := VBoxContainer.new()
+	away_col.custom_minimum_size.x = 340
+	away_col.add_theme_constant_override("separation", 8)
+	columns.add_child(away_col)
+	_lbl(away_col, "الفريق المنافس", 23, Color(0.45, 0.78, 1.0))
+	var away_group := ButtonGroup.new()
+	for i in G.TEAM_KITS.size():
+		var kit: Dictionary = G.TEAM_KITS[i]
+		var b := Button.new()
+		b.toggle_mode = true
+		b.button_group = away_group
+		b.button_pressed = i == G.away_kit
+		b.custom_minimum_size = Vector2(330, 52)
+		b.text = "%s   /   %s" % [kit["name"], kit["district"]]
+		b.add_theme_color_override("font_color", kit["shirt"])
+		b.disabled = i == G.home_kit
+		b.pressed.connect(func() -> void: G.away_kit = i)
+		away_col.add_child(b)
+	var note := _lbl(panel, "كل طاقم له ألوانه وهويته. بعد الاختيار تحدد خمسة لاعبين من القائمة.", 16, Color(0.72, 0.80, 0.91))
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_btn(panel, "التالي: اختيار اللاعبين", show_squad, 340).grab_focus()
+	_btn(panel, "رجوع للقائمة", show_menu, 340)
 
 
 func show_squad() -> void:
@@ -188,7 +286,7 @@ func show_squad() -> void:
 	nav.alignment = BoxContainer.ALIGNMENT_END
 	nav.add_theme_constant_override("separation", 12)
 	c.add_child(nav)
-	_btn(nav, "رجوع", show_menu, 200)
+	_btn(nav, "رجوع", show_teams, 200)
 	var next := _btn(nav, "التالي: الملعب", show_venue, 300)
 	var update := func() -> void:
 		count.text = "تم اختيار %d من 5 — أفضل حارس بينهم يقف في المرمى" % picked.size()
