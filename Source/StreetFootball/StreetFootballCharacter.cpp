@@ -51,7 +51,7 @@ void AStreetFootballCharacter::SetupPlayerInputComponent(UInputComponent* Player
 {
     Super::SetupPlayerInputComponent(PlayerInputComponent);
     PlayerInputComponent->BindAxis("MoveForward", this, &AStreetFootballCharacter::MoveForward);
-    PlayerInputComponent->BindAxis("MoveRight", this, &AStreetFootballCharacter::MoveRight);\n    PlayerInputComponent->BindAction("Pass", IE_Pressed, this, &AStreetFootballCharacter::HandlePass);\n    PlayerInputComponent->BindAction("Shoot", IE_Pressed, this, &AStreetFootballCharacter::HandleShootPressed);\n    PlayerInputComponent->BindAction("Shoot", IE_Released, this, &AStreetFootballCharacter::HandleShootReleased);\n    PlayerInputComponent->BindAction("Skill", IE_Pressed, this, &AStreetFootballCharacter::HandleSkill);\n    PlayerInputComponent->BindAction("Gamebreaker", IE_Pressed, this, &AStreetFootballCharacter::HandleGamebreaker);\n    PlayerInputComponent->BindAction("Tackle", IE_Pressed, this, &AStreetFootballCharacter::HandleTackle);
+    PlayerInputComponent->BindAxis("MoveRight", this, &AStreetFootballCharacter::MoveRight);\n    PlayerInputComponent->BindAction("Pass", IE_Pressed, this, &AStreetFootballCharacter::HandlePass);\n    PlayerInputComponent->BindAction("Shoot", IE_Pressed, this, &AStreetFootballCharacter::HandleShootPressed);\n    PlayerInputComponent->BindAction("Shoot", IE_Released, this, &AStreetFootballCharacter::HandleShootReleased);\n    PlayerInputComponent->BindAction("Skill", IE_Pressed, this, &AStreetFootballCharacter::HandleSkill);\n    PlayerInputComponent->BindAction("Gamebreaker", IE_Pressed, this, &AStreetFootballCharacter::HandleGamebreaker);\n    PlayerInputComponent->BindAction("Tackle", IE_Pressed, this, &AStreetFootballCharacter::HandleTackle);\n    PlayerInputComponent->BindAction("Sprint", IE_Pressed, this, &AStreetFootballCharacter::HandleSprintPressed);\n    PlayerInputComponent->BindAction("Sprint", IE_Released, this, &AStreetFootballCharacter::HandleSprintReleased);
 }
 
 void AStreetFootballCharacter::HandlePass()
@@ -86,3 +86,4 @@ void AStreetFootballCharacter::HandleTackle()
 {
     if (AStreetFootballMatchManager* M=Cast<AStreetFootballMatchManager>(UGameplayStatics::GetActorOfClass(GetWorld(),AStreetFootballMatchManager::StaticClass()))) M->AttemptTackle(this,GetVelocity().Size2D()>500.f);
 }
+\nvoid AStreetFootballCharacter::HandleSprintPressed() { SetSprinting(true); }\nvoid AStreetFootballCharacter::HandleSprintReleased() { SetSprinting(false); }\n
