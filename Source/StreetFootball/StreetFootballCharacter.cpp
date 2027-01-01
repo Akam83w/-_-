@@ -1,6 +1,6 @@
 #include "StreetFootballCharacter.h"
 #include "GameFramework/CharacterMovementComponent.h"
-#include "GameFramework/Controller.h"\n#include "GameFramework/SpringArmComponent.h"\n#include "Camera/CameraComponent.h"\n#include "StreetFootballMatchManager.h"\n#include "Kismet/GameplayStatics.h"
+#include "GameFramework/Controller.h"\n#include "GameFramework/PlayerController.h"\n#include "GameFramework/SpringArmComponent.h"\n#include "Camera/CameraComponent.h"\n#include "StreetFootballMatchManager.h"\n#include "Kismet/GameplayStatics.h"
 
 AStreetFootballCharacter::AStreetFootballCharacter()
 {
@@ -56,7 +56,7 @@ void AStreetFootballCharacter::SetupPlayerInputComponent(UInputComponent* Player
 
 void AStreetFootballCharacter::HandlePass()
 {
-    if (AStreetFootballMatchManager* M=Cast<AStreetFootballMatchManager>(UGameplayStatics::GetActorOfClass(GetWorld(),AStreetFootballMatchManager::StaticClass()))) M->PassBall(this);
+    if (AStreetFootballMatchManager* M=Cast<AStreetFootballMatchManager>(UGameplayStatics::GetActorOfClass(GetWorld(),AStreetFootballMatchManager::StaticClass())))\n    {\n        if (M->BallOwner==this) M->PassBall(this);\n        else M->SwitchControlledPlayer(Cast<APlayerController>(GetController()));\n    }
 }
 void AStreetFootballCharacter::HandleShootPressed()
 {
