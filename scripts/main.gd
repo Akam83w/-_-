@@ -408,13 +408,13 @@ func show_match_intro() -> void:
 	teams.alignment = BoxContainer.ALIGNMENT_CENTER
 	teams.add_theme_constant_override("separation", 32)
 	c.add_child(teams)
-	var home_label := _lbl(teams, home["name"] + "\\n" + home["tag"], 27, home["shirt"])
+	var home_label := _lbl(teams, home["name"] + "\n" + home["tag"], 27, home["shirt"])
 	home_label.custom_minimum_size.x = 250
 	home_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var versus := _lbl(teams, "VS", 30, Color.WHITE)
 	versus.custom_minimum_size.x = 90
 	versus.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var away_label := _lbl(teams, away["name"] + "\\n" + away["tag"], 27, away["shirt"])
+	var away_label := _lbl(teams, away["name"] + "\n" + away["tag"], 27, away["shirt"])
 	away_label.custom_minimum_size.x = 250
 	away_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var venue_label := _lbl(c, "الساحة: " + venue_info["name"] + "  —  " + venue_info["desc"], 18, Color(0.76, 0.84, 0.95))
