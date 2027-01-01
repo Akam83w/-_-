@@ -363,7 +363,7 @@ func start_match(demo: bool) -> void:
 	world.add_child(match_node)
 	match_node.setup(G.team_home, G.away_team(G.team_home), G.venue)
 	match_node.finished.connect(_full_time)
-	hud.banner("انطلقوا!", Color.WHITE, 1.4)
+	hud.banner(G.TEAM_KITS[G.home_kit]["name"] + "  ×  " + G.TEAM_KITS[G.away_kit]["name"], Color(1.0, 0.82, 0.34), 2.4)
 
 
 func _panel(title: String) -> VBoxContainer:
