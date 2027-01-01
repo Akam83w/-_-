@@ -278,6 +278,28 @@ func show_teams() -> void:
 	_btn(panel, "رجوع للقائمة", show_menu, 340)
 
 
+func _player_overall(info: Dictionary) -> int:
+	if info["gk"] >= 80:
+		return int(round((info["gk"] * 0.45 + info["def"] * 0.2 + info["pas"] * 0.15 + info["spd"] * 0.2)))
+	return int(round((info["spd"] + info["drb"] + info["sht"] + info["pas"] + info["def"]) / 5.0))
+
+
+func _player_role(info: Dictionary) -> String:
+	if info["gk"] >= 80:
+		return "حارس مرمى"
+	if info["def"] >= 85:
+		return "مدافع"
+	if info["sht"] >= 88:
+		return "مهاجم هدّاف"
+	if info["pas"] >= 90:
+		return "صانع لعب"
+	if info["spd"] >= 90:
+		return "جناح سريع"
+	if info["drb"] >= 90:
+		return "مراوغ"
+	return "لاعب متكامل"
+
+
 func show_squad() -> void:
 	screen = "squad"
 	_clear_ui()
@@ -298,7 +320,7 @@ func show_squad() -> void:
 	_btn(nav, "رجوع", show_teams, 200)
 	var next := _btn(nav, "التالي: الملعب", show_venue, 300)
 	var update := func() -> void:
-		count.text = "تم اختيار %d من 5 — أفضل حارس بينهم يقف في المرمى" % picked.size()
+		count.text = "التشكيلة %d / 5     |     اختر لاعبين بمراكز ومهارات مختلفة" % picked.size()
 		next.disabled = picked.size() != 5
 		_show_players(picked)
 	for i in G.ROSTER.size():
@@ -306,9 +328,15 @@ func show_squad() -> void:
 		var b := Button.new()
 		b.toggle_mode = true
 		b.button_pressed = picked.has(i)
-		b.custom_minimum_size = Vector2(315, 74)
-		b.add_theme_font_size_override("font_size", 17)
-		b.text = "%s «%s»\nسرعة %d  مهارة %d  تسديد %d\nتمرير %d  دفاع %d  حراسة %d" % [r["name"], r["nick"], r["spd"], r["drb"], r["sht"], r["pas"], r["def"], r["gk"]]
+		b.custom_minimum_size = Vector2(315, 88)
+		b.add_theme_font_size_override("font_size", 16)
+		var role := _player_role(r)
+		var overall := _player_overall(r)
+		b.text = "%s  «%s»     %d OVR\n%s\nسرعة %d  مراوغة %d  تسديد %d  تمرير %d  دفاع %d" % [r["name"], r["nick"], overall, role, r["spd"], r["drb"], r["sht"], r["pas"], r["def"]]
+		if picked.has(i):
+			b.add_theme_color_override("font_color", G.TEAM_KITS[G.home_kit]["shirt"])
+		else:
+			b.add_theme_color_override("font_color", Color(0.88, 0.91, 0.96))
 		b.toggled.connect(func(on: bool) -> void:
 			if on:
 				if picked.size() >= 5:
