@@ -27,10 +27,10 @@ void AStreetBall::Kick(FVector Direction, float Power, float Lift)
     if (Direction.IsNearlyZero()) Direction = GetActorForwardVector();
     Direction.Normalize();
     Direction.Z = FMath::Clamp(Lift, 0.f, 0.55f);
-    Collision->WakeAllRigidBodies();
+    Collision->SetSimulatePhysics(true);\n    Collision->WakeAllRigidBodies();
     Collision->AddImpulse(Direction.GetSafeNormal() * FMath::Clamp(Power, 100.f, 2400.f), NAME_None, true);
 }
-void AStreetBall::ResetBall(FVector Location)
+void AStreetBall::SetHeld(bool bHeld)\n{\n    Collision->SetSimulatePhysics(!bHeld);\n    if (bHeld) { Collision->SetPhysicsLinearVelocity(FVector::ZeroVector); Collision->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector); }\n}\nvoid AStreetBall::ResetBall(FVector Location)
 {
     Collision->SetPhysicsLinearVelocity(FVector::ZeroVector);
     Collision->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
