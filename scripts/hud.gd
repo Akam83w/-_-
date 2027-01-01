@@ -19,9 +19,16 @@ func _ready() -> void:
 	add_child(draw_node)
 	banner_l = _label(54, 0.2)
 	popup_l = _label(28, 0.31)
-	if DisplayServer.is_touchscreen_available():
+	# Some Android devices/drivers report touchscreen availability as false.
+	# Android must always receive the on-screen controls.
+	if OS.has_feature("android") or DisplayServer.is_touchscreen_available():
 		touch = TouchControls.new()
+		touch.name = "TouchControls"
+		touch.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		touch.mouse_filter = Control.MOUSE_FILTER_STOP
+		touch.z_index = 20
 		add_child(touch)
+		touch.visible = true
 
 
 func _label(size: int, anchor: float) -> Label:
