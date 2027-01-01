@@ -74,19 +74,52 @@ void AStreetFootballMatchManager::UpdatePossession(float DeltaSeconds)
     }
     if (Best) { BallOwner=Best; Ball->SetHeld(true); }
 }
-AStreetFootballCharacter* AStreetFootballMatchManager::BestPassTarget(AStreetFootballCharacter* Player) const
+AStreetFootballCharacter* AStreetFootballMatchManager::BestPassTarget(AStreetFootballCharacter* Player, EStreetPassType PassType) const
 {
     if (!Player) return nullptr;
-    AStreetFootballCharacter* Best=nullptr; float BestScore=FLT_MAX;
-    const FVector Forward=Player->GetActorForwardVector();
+    AStreetFootballCharacter* Best = nullptr;
+    float BestScore = -FLT_MAX;
+    const int32 Team = TeamOf(Player);
+    const float AttackSign = Team == 0 ? 1.f : -1.f;
+    const FVector Start = Player->GetActorLocation();
+    const float LeadFactor = PassType == EStreetPassType::Through ? 1.15f : (PassType == EStreetPassType::Lofted ? 0.45f : PassLeadStrength);
+
     for (AStreetFootballCharacter* Mate : GetPlayers())
     {
-        if (!Mate || Mate==Player || TeamOf(Mate)!=TeamOf(Player)) continue;
-        const FVector To=Mate->GetActorLocation()-Player->GetActorLocation();
-        const float Distance=To.Size2D();
-        if (Distance<1.f) continue;
-        const float Score=FMath::Acos(FMath::Clamp(FVector::DotProduct(Forward,To.GetSafeNormal2D()),-1.f,1.f))*2.2f+Distance*.0035f+(Mate->bIsKeeper?2.f:0.f);
-        if (Score<BestScore) { BestScore=Score; Best=Mate; }
+        if (!Mate || Mate == Player || TeamOf(Mate) != Team || Mate->bIsKeeper) continue;
+        const FVector MateLocation = Mate->GetActorLocation();
+        const FVector ToMate = MateLocation - Start;
+        const float Distance = ToMate.Size2D();
+        if (Distance < 120.f || Distance > 2600.f) continue;
+
+        const float TravelTime = Distance / (PassType == EStreetPassType::Lofted ? 1750.f : 2050.f);
+        const FVector LeadLocation = MateLocation + Mate->GetVelocity() * TravelTime * LeadFactor;
+        const FVector Direction = (LeadLocation - Start).GetSafeNormal2D();
+        const float ForwardProgress = (MateLocation.X - Start.X) * AttackSign;
+        float Score = 2.0f - Distance / 1700.f;
+        Score += FMath::Clamp(ForwardProgress / 1100.f, -1.1f, 1.1f) * 0.7f;
+        Score += FMath::Clamp(FVector::DotProduct(Player->GetActorForwardVector(), Direction), -1.f, 1.f) * 0.28f;
+        Score += FMath::Clamp(Mate->GetVelocity().Size2D() / 900.f, 0.f, 1.f) * 0.12f;
+
+        float NearestDefender = 1200.f;
+        for (AStreetFootballCharacter* Opponent : GetPlayers())
+        {
+            if (!Opponent || TeamOf(Opponent) == Team) continue;
+            const FVector OpponentLocation = Opponent->GetActorLocation();
+            NearestDefender = FMath::Min(NearestDefender, FVector::Dist2D(LeadLocation, OpponentLocation));
+
+            const FVector Segment = LeadLocation - Start;
+            const float SegmentLengthSquared = Segment.SizeSquared2D();
+            const float Along = SegmentLengthSquared > KINDA_SMALL_NUMBER
+                ? FMath::Clamp(FVector::DotProduct(OpponentLocation - Start, Segment) / SegmentLengthSquared, 0.f, 1.f)
+                : 0.f;
+            const FVector ClosestPoint = Start + Segment * Along;
+            const float LaneDistance = FVector::Dist2D(OpponentLocation, ClosestPoint);
+            if (LaneDistance < 190.f)
+                Score -= (1.f - LaneDistance / 190.f) * LaneBlockPenalty * 1.4f;
+        }
+        Score += FMath::Clamp((NearestDefender - 120.f) / 700.f, -0.35f, 0.35f);
+        if (Score > BestScore) { BestScore = Score; Best = Mate; }
     }
     return Best;
 }
@@ -102,14 +135,25 @@ void AStreetFootballMatchManager::SwitchControlledPlayer(APlayerController* Cont
     }
     if (Best && Controller->GetPawn()!=Best) Controller->Possess(Best);
 }
-void AStreetFootballMatchManager::PassBall(AStreetFootballCharacter* Player)
+void AStreetFootballMatchManager::PassBall(AStreetFootballCharacter* Player, EStreetPassType PassType)
 {
-    if (!Ball || !Player || BallOwner!=Player) return;
-    AStreetFootballCharacter* Target=BestPassTarget(Player);
+    if (!Ball || !Player || BallOwner != Player) return;
+    AStreetFootballCharacter* Target = BestPassTarget(Player, PassType);
     if (!Target) return;
-    FVector Lead=Target->GetActorLocation()+Target->GetVelocity()*(FVector::Dist(Player->GetActorLocation(),Target->GetActorLocation())/1500.f)*.8f;
-    FVector Direction=(Lead-Ball->GetActorLocation()).GetSafeNormal();
-    BallOwner=nullptr; Ball->Kick(Direction,FMath::Clamp(FMath::Sqrt(3000.f+5.6f*FVector::Dist(Player->GetActorLocation(),Lead))*48.f,700.f,1900.f),.05f);
+
+    const float Distance = FVector::Dist2D(Player->GetActorLocation(), Target->GetActorLocation());
+    const float TravelTime = Distance / (PassType == EStreetPassType::Lofted ? 1750.f : 2050.f);
+    const float LeadFactor = PassType == EStreetPassType::Through ? 1.15f : (PassType == EStreetPassType::Lofted ? 0.45f : PassLeadStrength);
+    const FVector Lead = Target->GetActorLocation() + Target->GetVelocity() * TravelTime * LeadFactor;
+    FVector Direction = (Lead - Ball->GetActorLocation()).GetSafeNormal();
+    const float Accuracy = FMath::Clamp(Player->DribbleSkill * 0.35f + 0.65f, 0.65f, 1.f);
+    const float Power = FMath::Clamp(820.f + Distance * 0.48f, 820.f, 2050.f);
+    const float Lift = PassType == EStreetPassType::Lofted ? 0.34f : (PassType == EStreetPassType::Through ? 0.12f : 0.025f);
+    Direction.Y += FMath::FRandRange(-1.f, 1.f) * (1.f - Accuracy) * 0.035f;
+    Direction = Direction.GetSafeNormal();
+
+    BallOwner = nullptr;
+    Ball->Kick(Direction, Power, Lift);
 }
 void AStreetFootballMatchManager::ShootBall(AStreetFootballCharacter* Player,float Charge,float SideAim)
 {
@@ -164,17 +208,17 @@ void AStreetFootballMatchManager::AttemptTackle(AStreetFootballCharacter* Player
 void AStreetFootballMatchManager::AddSurgePoints(int32 Team,float Points)
 {
     float& Meter=Team==0?FalconsSurge:WolvesSurge;
-    Meter=FMath::Min(SurgeThreshold,Meter+Points);
+    Meter=FMath::Clamp(Meter+Points,0.f,SurgeThreshold);
 }
 void AStreetFootballMatchManager::ActivateGamebreaker(AStreetFootballCharacter* Player)
 {
-    if (!Player || BallOwner!=Player) return;
-    float& Meter=TeamOf(Player)==0?FalconsSurge:WolvesSurge;
+    if (!Player) return;
+    const int32 Team=TeamOf(Player);
+    float& Meter=Team==0?FalconsSurge:WolvesSurge;
     if (Meter<SurgeThreshold) return;
     Meter=0.f;
-    UGameplayStatics::SetGlobalTimeDilation(GetWorld(),0.35f);
-    TWeakObjectPtr<UWorld> WeakWorld=GetWorld();
-    FTimerHandle RestoreHandle;
-    GetWorld()->GetTimerManager().SetTimer(RestoreHandle,[WeakWorld]() { if (WeakWorld.IsValid()) UGameplayStatics::SetGlobalTimeDilation(WeakWorld.Get(),1.f); },0.9f,false);
-    ShootBall(Player,1.f,Player->GetActorRightVector().Y>=0.f?1.f:-1.f);
+    for (AStreetFootballCharacter* P : GetPlayers())
+    {
+        if (P && TeamOf(P)==Team) { P->SetSprinting(true); P->Stamina=FMath::Min(1.f,P->Stamina+.25f); }
+    }
 }
