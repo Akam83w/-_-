@@ -40,7 +40,13 @@ void AStreetFootballCharacter::Tick(float DeltaSeconds)
     else Stamina = FMath::Min(1.f, Stamina + DeltaSeconds * 0.07f);
     if (!DesiredMove.IsNearlyZero())
     {
-        const FRotator TargetRotation = DesiredMove.ToOrientationRotator();
+        const FRotator ControlYaw(0.f, Controller ? Controller->GetControlRotation().Yaw : GetActorRotation().Yaw, 0.f);
+        const FVector Forward = FRotationMatrix(ControlYaw).GetUnitAxis(EAxis::X);
+        const FVector Right = FRotationMatrix(ControlYaw).GetUnitAxis(EAxis::Y);
+        const FVector WorldDirection = (Forward * DesiredMove.X + Right * DesiredMove.Y).GetSafeNormal2D();
+        AddMovementInput(Forward, DesiredMove.X);
+        AddMovementInput(Right, DesiredMove.Y);
+        const FRotator TargetRotation = WorldDirection.ToOrientationRotator();
         const float SpeedFactor = FMath::Clamp(GetVelocity().Size2D() / SprintSpeed, 0.f, 1.f);
         const float EffectiveTurnRate = FMath::Lerp(TurnRate, TurnRate * 0.48f, SpeedFactor);
         SetActorRotation(FMath::RInterpConstantTo(GetActorRotation(), TargetRotation, DeltaSeconds, EffectiveTurnRate));
@@ -50,14 +56,7 @@ void AStreetFootballCharacter::SetMoveInput(FVector Direction)
 {
     Direction.Z = 0.f;
     DesiredMove = Direction.GetClampedToMaxSize(1.f);
-    if (Controller && !DesiredMove.IsNearlyZero())
-    {
-        const FRotator ControlYaw(0.f, Controller->GetControlRotation().Yaw, 0.f);
-        const FVector Forward = FRotationMatrix(ControlYaw).GetUnitAxis(EAxis::X);
-        const FVector Right = FRotationMatrix(ControlYaw).GetUnitAxis(EAxis::Y);
-        AddMovementInput(Forward, DesiredMove.X);
-        AddMovementInput(Right, DesiredMove.Y);
-    }
+
 }
 void AStreetFootballCharacter::SetSprinting(bool bEnabled) { bSprinting = bEnabled; }
 void AStreetFootballCharacter::MoveForward(float Value) { SetMoveInput(FVector(Value, DesiredMove.Y, 0.f)); }
