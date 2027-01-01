@@ -11,7 +11,7 @@ public:
     AStreetFootballMatchManager();
     virtual void Tick(float DeltaSeconds) override;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Match") float SurgeThreshold = 100.f;
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Match") float MatchSeconds = 180.f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Match") float MatchSeconds = 180.f;\n    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Match") float CourtHalfLength = 2000.f;\n    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Match") float GoalHalfWidth = 240.f;\n    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Match") int32 GoalLimit = 7;\n    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Match") bool bGoldenGoal = false;\n    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Match") bool bMatchOver = false;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Match") float TimeRemaining = 180.f;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Match") int32 FalconsScore = 0;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Match") int32 WolvesScore = 0;
