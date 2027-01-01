@@ -1,0 +1,764 @@
+class_name Match
+extends Node3D
+## 5-a-side rules, possession, actions, Street Surge meter, team AI and camera.
+
+signal finished
+
+const FORMATION := [Vector2(-18.5, 0), Vector2(-10, -6), Vector2(-10, 6), Vector2(-3, -3.5), Vector2(-1.2, 2.5)]
+
+var demo := false             # AI controls both teams
+var players: Array[Footballer] = []
+var ball: Ball
+var hud: HUD
+var camera: Camera3D
+var owner_p: Footballer = null
+var last_touch: Footballer = null
+var active: Footballer = null
+var score := [0, 0]
+var meter := [0.0, 0.0]
+var time_left := 180.0
+var golden := false
+var over := false
+var pause_t := 1.6            # kick-off / celebration timer
+var pending_kickoff := -1
+var shot_charge := -1.0
+var cam_mode := 0
+var touch_phase := 0.0
+var skill_note := {}
+var last_skill := ["", ""]
+var pass_target: Footballer = null
+var super_ball := -1          # team that owns the flying super shot
+var keeper_hold := 0.0
+var stats := {"shots": [0, 0], "passes": [0, 0], "tackles": [0, 0], "skills": [0, 0], "saves": [0, 0], "surges": [0, 0]}
+var rng := RandomNumberGenerator.new()
+
+
+func setup(home: Array, away: Array, venue: int) -> void:
+	rng.randomize()
+	var pitch := Pitch.new()
+	add_child(pitch)
+	pitch.setup(venue)
+	ball = Ball.new()
+	add_child(ball)
+	ball.scored.connect(_on_goal)
+	for team in 2:
+		var ids: Array = home if team == 0 else away
+		var gk := G.keeper_slot(ids)
+		var slot := 1
+		for i in ids.size():
+			var p := Footballer.new()
+			add_child(p)
+			p.setup(G.ROSTER[ids[i]], team, i == gk, i + 1 if team == 0 else i + 6)
+			var f: Vector2 = FORMATION[0] if i == gk else FORMATION[slot]
+			if i != gk:
+				slot += 1
+			p.home_pos = Vector3(f.x, 0, f.y) if team == 0 else Vector3(-f.x, 0, -f.y)
+			players.append(p)
+	camera = Camera3D.new()
+	camera.fov = 56.0
+	add_child(camera)
+	camera.current = true
+	time_left = G.match_seconds
+	_kickoff(0)
+	camera.position = Vector3(-13, 6, 0)
+	camera.look_at(Vector3(0, 0.8, 0))
+
+
+func attack_dir(team: int) -> float:
+	return 1.0 if team == 0 else -1.0
+
+
+func goal_of(team: int) -> Vector3:
+	return Vector3(-attack_dir(team) * G.HALF_L, 0, 0)
+
+
+func target_goal(team: int) -> Vector3:
+	return Vector3(attack_dir(team) * G.HALF_L, 0, 0)
+
+
+func mates(p: Footballer) -> Array:
+	return players.filter(func(o: Footballer) -> bool: return o.team == p.team and o != p)
+
+
+func opponents(team: int) -> Array:
+	return players.filter(func(o: Footballer) -> bool: return o.team != team)
+
+
+func nearest(list: Array, pos: Vector3) -> Footballer:
+	var best: Footballer = null
+	var bd := INF
+	for p: Footballer in list:
+		var d := p.position.distance_to(pos)
+		if d < bd:
+			bd = d
+			best = p
+	return best
+
+
+func _kickoff(team: int) -> void:
+	for p in players:
+		p.position = p.home_pos
+		p.vel = Vector3.ZERO
+		p.want = Vector3.ZERO
+		p.set_state("move", 0.0)
+		p.face_towards(Vector3(0, 0, p.position.z * 0.3))
+		p.cooldown = 0.0
+	var starters := players.filter(func(o: Footballer) -> bool: return o.team == team and not o.is_keeper)
+	var taker: Footballer = starters[starters.size() - 1]
+	taker.position = Vector3(-attack_dir(team) * 0.5, 0, 0)
+	taker.face_towards(Vector3(0, 0, 0))
+	ball.position = Vector3(0, Ball.R, 0)
+	ball.vel = Vector3.ZERO
+	ball.frozen = false
+	ball.trail.emitting = false
+	owner_p = taker
+	last_touch = taker
+	super_ball = -1
+	shot_charge = -1.0
+	pass_target = null
+	var ours := players.filter(func(o: Footballer) -> bool: return o.team == 0 and not o.is_keeper)
+	active = taker if team == 0 else nearest(ours, ball.position)
+	pause_t = 1.4
+
+
+# ------------------------------------------------------------------ main loop
+func _physics_process(delta: float) -> void:
+	if over:
+		for p in players:
+			p.step(delta, false)
+			p.animate(delta)
+		_camera(delta)
+		return
+	if pause_t > 0.0:
+		pause_t -= delta
+		if pending_kickoff >= 0:
+			ball.step(delta)
+			if pause_t <= 0.0:
+				var t := pending_kickoff
+				pending_kickoff = -1
+				Engine.time_scale = 1.0
+				if golden and score[0] != score[1]:
+					_end()
+				else:
+					_kickoff(t)
+		for p in players:
+			p.step(delta, false)
+			p.animate(delta)
+		_camera(delta)
+		_update_hud(delta)
+		return
+
+	if not golden:
+		time_left = maxf(0.0, time_left - delta)
+		if time_left <= 0.0:
+			if score[0] == score[1]:
+				golden = true
+				hud.banner("الهدف الذهبي!", Color(1, 0.8, 0.1), 2.0)
+			else:
+				_end()
+				return
+
+	for p in players:
+		p.think -= delta
+		if p == active and not demo and not p.is_keeper:
+			_control(p, delta)
+		elif p.is_keeper:
+			_keeper_ai(p, delta)
+		else:
+			_ai(p)
+	for p in players:
+		p.step(delta, p == owner_p)
+	_separate()
+	_resolve_skill()
+	_resolve_tackles()
+	_update_ball(delta)
+	_pick_active()
+	for p in players:
+		p.animate(delta)
+		p.ring.visible = p == active and not demo
+	_camera(delta)
+	_update_hud(delta)
+
+
+func _separate() -> void:
+	for i in players.size():
+		for j in range(i + 1, players.size()):
+			var a := players[i]
+			var b := players[j]
+			var d := b.position - a.position
+			d.y = 0
+			var l := d.length()
+			if l < 0.7 and l > 0.001:
+				var push := d / l * (0.7 - l) * 0.5
+				a.position -= push
+				b.position += push
+
+
+# ------------------------------------------------------------------ human input
+func _input_dir() -> Vector3:
+	var v := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	if cam_mode == 0:   # behind the attack: screen up = +X
+		return Vector3(-v.y, 0, v.x)
+	return Vector3(v.x, 0, v.y)
+
+
+func _control(p: Footballer, delta: float) -> void:
+	var dir := _input_dir()
+	p.want = dir
+	p.sprinting = Input.is_action_pressed("sprint")
+	if Input.is_action_just_pressed("camera"):
+		cam_mode = 1 - cam_mode
+	var have := owner_p == p
+	if have and not p.busy():
+		if Input.is_action_just_pressed("pass"):
+			do_pass(p, dir)
+		elif Input.is_action_just_pressed("surge") and meter[p.team] >= 100.0:
+			do_surge(p)
+		elif Input.is_action_just_pressed("skill"):
+			do_skill(p, _skill_for(p, dir))
+		elif Input.is_action_just_pressed("shoot"):
+			shot_charge = 0.0
+	if shot_charge >= 0.0:
+		if not have or p.busy():
+			shot_charge = -1.0
+		else:
+			shot_charge = minf(1.0, shot_charge + delta * 1.5)
+			if not Input.is_action_pressed("shoot"):
+				var aim := dir.z * 2.1 if absf(dir.z) > 0.3 else _best_corner(p)
+				do_shot(p, shot_charge, aim)
+				shot_charge = -1.0
+	elif not have and not p.busy():
+		if Input.is_action_just_pressed("pass"):
+			_switch_player()
+		elif Input.is_action_just_pressed("shoot") or Input.is_action_just_pressed("skill"):
+			do_tackle(p, p.sprinting and p.vel.length() > 5.0)
+
+
+func _skill_for(p: Footballer, dir: Vector3) -> String:
+	if dir.length() < 0.3:
+		return "stepover"
+	var a := dir.normalized().dot(p.fwd())
+	if a > 0.75:
+		return "rainbow"
+	if a < -0.3:
+		return "roulette"
+	return "elastico"
+
+
+func _switch_player() -> void:
+	var list := players.filter(func(o: Footballer) -> bool: return o.team == 0 and not o.is_keeper and o != active)
+	var next := nearest(list, ball.position + ball.vel * 0.3)
+	if next:
+		active = next
+
+
+func _pick_active() -> void:
+	if owner_p and owner_p.team == 0 and not owner_p.is_keeper:
+		active = owner_p
+	elif pass_target and pass_target.team == 0 and not pass_target.is_keeper:
+		active = pass_target
+	elif demo or active == null:
+		var list := players.filter(func(o: Footballer) -> bool: return o.team == 0 and not o.is_keeper)
+		active = nearest(list, ball.position)
+
+
+# ------------------------------------------------------------------ actions
+func _release(p: Footballer, v: Vector3, cool := 0.35) -> void:
+	owner_p = null
+	ball.vel = v
+	p.cooldown = cool
+	last_touch = p
+	G.play("kick", linear_to_db(clampf(v.length() / 22.0, 0.25, 1.0)))
+
+
+func do_pass(p: Footballer, dir: Vector3) -> void:
+	var aim := dir.normalized() if dir.length() > 0.3 else p.fwd()
+	var best: Footballer = null
+	var score_best := INF
+	for m: Footballer in mates(p):
+		var to := m.position - p.position
+		var dist := to.length()
+		var s := aim.angle_to(to) * 2.2 + dist * 0.035 + (2.0 if m.is_keeper else 0.0)
+		for o: Footballer in opponents(p.team):  # blocked lane
+			var t := clampf((o.position - p.position).dot(to) / (dist * dist), 0.0, 1.0)
+			if o.position.distance_to(p.position + to * t) < 1.0:
+				s += 0.7
+		if s < score_best:
+			score_best = s
+			best = m
+	if best == null:
+		return
+	var lead := best.position + best.vel * (p.position.distance_to(best.position) / 15.0) * 0.8
+	var d := lead - p.position
+	var speed := clampf(sqrt(30.0 + 5.6 * d.length()), 7.0, 19.0)
+	p.face_towards(lead)
+	p.set_state("kick", 0.34, {"power": 0.2})
+	p.state_t = 0.09
+	_release(p, d.normalized() * speed)
+	pass_target = best
+	stats["passes"][p.team] += 1
+
+
+func _best_corner(p: Footballer) -> float:
+	var keepers := opponents(p.team).filter(func(o: Footballer) -> bool: return o.is_keeper)
+	var kz: float = keepers[0].position.z if keepers.size() > 0 else 0.0
+	return -1.75 if kz > 0.0 else 1.75
+
+
+func do_shot(p: Footballer, power: float, aim_z: float, is_super := false) -> void:
+	var goal := target_goal(p.team) + Vector3(0, 0, aim_z)
+	var dist := p.position.distance_to(goal)
+	var skill: float = p.info["sht"] / 100.0
+	var pressure := 1.0 if nearest(opponents(p.team), p.position).position.distance_to(p.position) < 1.8 else 0.0
+	var error := (1.0 - skill) * 1.7 + pressure * 0.5 + maxf(0.0, power - 0.85) * 4.0 + dist * 0.015
+	var speed := 13.0 + power * (8.0 + skill * 7.0)
+	var height := 0.25 + power * 1.25
+	if is_super:
+		error = 0.1
+		speed = 36.0
+		height = 1.6
+	goal.z += rng.randfn(0.0, error * 0.5)
+	height = maxf(0.15, height + rng.randfn(0.0, error * 0.22))
+	var flat := goal - ball.position
+	flat.y = 0
+	var t := flat.length() / (speed * 0.96)
+	var vy := (height - ball.position.y) / t + 0.5 * 9.81 * t
+	var v := flat.normalized() * speed
+	v.y = vy
+	p.face_towards(goal)
+	if not is_super:
+		p.set_state("kick", 0.45, {"power": power})
+		p.state_t = 0.1
+	pass_target = null
+	_release(p, v, 0.6)
+	stats["shots"][p.team] += 1
+
+
+func do_surge(p: Footballer) -> void:
+	meter[p.team] = 0.0
+	stats["surges"][p.team] += 1
+	p.set_state("charge", 0.0)
+	skill_note = {}
+	hud.banner("انفجار الشارع!", Color(1.0, 0.5, 0.05), 1.4)
+	G.play("surge")
+	ball.trail.emitting = true
+	Engine.time_scale = 0.35
+	await get_tree().create_timer(0.9, false, true).timeout
+	Engine.time_scale = 1.0
+	if not is_inside_tree() or owner_p != p:
+		return
+	super_ball = p.team
+	p.set_state("kick", 0.5, {"power": 1.0})
+	p.state_t = 0.12
+	do_shot(p, 1.0, _best_corner(p), true)
+
+
+func do_skill(p: Footballer, kind: String) -> void:
+	var dur: float = {"stepover": 0.62, "roulette": 0.7, "elastico": 0.5, "rainbow": 0.8}[kind]
+	var near := nearest(opponents(p.team), p.position)
+	var contested := near.position.distance_to(p.position) < 3.6
+	var f := p.fwd()
+	var side := Vector3(f.z, 0, -f.x)  # player's left
+	if p.want.length() > 0.3 and p.want.dot(side) < -0.2:
+		side = -side
+	p.set_state("skill", dur, {"kind": kind, "side": side, "speed": maxf(p.vel.length(), 2.5)})
+	p.cooldown = 0.0
+	skill_note = {"p": p, "kind": kind, "contested": contested, "near": near}
+	stats["skills"][p.team] += 1
+
+
+## Moves the player and the ball during a skill move.
+func _skill_motion(p: Footballer) -> Vector3:
+	var k := clampf(p.state_t / p.state_dur, 0.0, 1.0)
+	var f := p.fwd()
+	var side: Vector3 = p.extra["side"]
+	var sp: float = p.extra["speed"]
+	var pos := p.position + f * 0.55
+	match p.extra["kind"]:
+		"stepover":
+			p.vel = f * sp * (0.4 if k < 0.65 else 1.25) + side * (1.8 if k > 0.65 else 0.0)
+		"roulette":
+			p.vel = f * sp * 0.85 + side * sin(k * PI) * 2.2
+			var a := TAU * smoothstep(0.0, 1.0, k)
+			pos = p.position + f.rotated(Vector3.UP, a) * 0.45
+		"elastico":
+			p.vel = f * sp * 0.6 + side * (-1.6 if k < 0.45 else 4.2)
+			pos += side * (-0.45 if k < 0.45 else 0.35)
+		"rainbow":
+			p.vel = f * (sp * 0.5 if k < 0.45 else maxf(sp, 5.5))
+			var u := clampf((k - 0.25) / 0.75, 0.0, 1.0)
+			pos = p.position + f * lerpf(-0.25, 0.8, u)
+			pos.y = Ball.R + sin(u * PI) * 2.3
+			return pos
+	pos.y = Ball.R
+	return pos
+
+
+func _resolve_skill() -> void:
+	if skill_note.is_empty():
+		return
+	var p: Footballer = skill_note["p"]
+	if owner_p != p:
+		skill_note = {}
+		return
+	if p.state == "skill":
+		return
+	var gain := 3.0
+	var text := "مهارة"
+	var near: Footballer = skill_note["near"]
+	if skill_note["contested"]:
+		gain = 11.0
+		text = "راوغه!"
+		if (near.position - p.position).dot(p.fwd()) < 0.0:
+			gain = 17.0
+			text = "تجاوز رهيب!"
+	if last_skill[p.team] == skill_note["kind"]:
+		gain *= 0.5
+	last_skill[p.team] = skill_note["kind"]
+	_add_meter(p.team, gain * (0.7 + p.info["drb"] * 0.004))
+	if p.team == 0 and not demo:
+		hud.popup(text + "  +%d" % int(gain))
+	skill_note = {}
+
+
+func _add_meter(team: int, v: float) -> void:
+	var before: float = meter[team]
+	meter[team] = minf(100.0, before + v)
+	if before < 100.0 and meter[team] >= 100.0 and team == 0 and not demo:
+		hud.banner("الانفجار جاهز — اضغط U", Color(1, 0.75, 0.1), 1.6)
+
+
+func do_tackle(p: Footballer, slide: bool) -> void:
+	if p.tackle_cd > 0.0:
+		return
+	p.tackle_cd = 1.4 if slide else 0.8
+	p.face_towards(ball.position)
+	p.set_state("slide" if slide else "tackle", 0.85 if slide else 0.45, {"done": false})
+	p.vel = p.fwd() * (8.5 if slide else 4.8)
+
+
+func _resolve_tackles() -> void:
+	for p in players:
+		if (p.state != "tackle" and p.state != "slide") or p.extra.get("done", true):
+			continue
+		var reach := 1.05 if p.state == "slide" else 0.9
+		var foot := p.position + p.fwd() * 0.55
+		if Vector2(ball.position.x - foot.x, ball.position.z - foot.z).length() > reach or ball.position.y > 0.8:
+			continue
+		p.extra["done"] = true
+		if owner_p == null:
+			ball.vel = p.fwd() * 7.0
+			last_touch = p
+			continue
+		if owner_p.team == p.team or owner_p.is_keeper or owner_p.state == "charge":
+			continue
+		var victim := owner_p
+		var chance: float = 0.5 + (p.info["def"] - victim.info["drb"]) * 0.006
+		if p.fwd().dot(victim.fwd()) > 0.6:
+			chance -= 0.2
+		if victim.state == "skill":
+			chance = 0.08
+		if rng.randf() < chance:
+			stats["tackles"][p.team] += 1
+			_release(victim, p.fwd() * 5.0 + Vector3(rng.randf_range(-2, 2), 1.0, rng.randf_range(-2, 2)), 0.9)
+			victim.set_state("stumble", 0.7)
+			skill_note = {}
+			_add_meter(p.team, 5.0)
+		else:
+			p.set_state("stumble", 0.75)
+			p.vel *= 0.3
+
+
+# ------------------------------------------------------------------ ball
+func _update_ball(delta: float) -> void:
+	if owner_p:
+		var p := owner_p
+		var old := ball.position
+		if p.state == "skill":
+			var k := _skill_motion(p)
+			ball.position = ball.position.lerp(k, 1.0 - exp(-28.0 * delta))
+		elif p.is_keeper:
+			ball.position = p.position + p.fwd() * 0.35 + Vector3(0, 1.05, 0)
+		else:
+			# rhythmic touches: the ball runs ahead and the player catches up
+			var sp := p.vel.length()
+			touch_phase += delta * (3.0 + sp * 1.25)
+			var push := absf(sin(touch_phase)) * clampf(sp / 9.0, 0.0, 1.0)
+			var loose: float = 0.5 + (100.0 - p.info["drb"]) * 0.006 + (0.35 if p.sprinting else 0.0)
+			var target := p.position + p.fwd() * (0.48 + push * loose)
+			target.y = Ball.R
+			ball.position = ball.position.lerp(target, 1.0 - exp(-17.0 * delta))
+		ball.position.x = clampf(ball.position.x, -G.HALF_L + 0.15, G.HALF_L - 0.15)
+		ball.position.z = clampf(ball.position.z, -G.HALF_W + 0.15, G.HALF_W - 0.15)
+		ball.vel = (ball.position - old) / maxf(delta, 0.001)
+		ball.roll_visual(delta)
+		if super_ball < 0:
+			ball.trail.emitting = p.state == "charge"
+		return
+	ball.step(delta)
+	if pending_kickoff >= 0:
+		return
+	if super_ball >= 0 and ball.vel.length() < 14.0:
+		super_ball = -1
+		ball.trail.emitting = false
+	# who can take a loose ball
+	var best: Footballer = null
+	var bd := 0.78
+	for p in players:
+		if p.cooldown > 0.0 or p.state in ["stumble", "slide", "dive", "celebrate"]:
+			continue
+		var d := Vector2(ball.position.x - p.position.x, ball.position.z - p.position.z).length()
+		var max_h := 2.0 if p.is_keeper else 0.9
+		if p.is_keeper and ball.vel.length() > 9.0:
+			continue  # fast balls have to be saved, not collected
+		if d < bd and ball.position.y < max_h:
+			bd = d
+			best = p
+	if best == null:
+		return
+	if super_ball >= 0:
+		return
+	var rel := (ball.vel - best.vel).length()
+	if rel > 17.0 and not best.is_keeper:  # too hot to control: deflection
+		var n := (ball.position - best.position)
+		n.y = 0
+		ball.vel = ball.vel.bounce(n.normalized()) * 0.4
+		best.cooldown = 0.3
+		last_touch = best
+		G.play("kick", -6.0)
+		return
+	owner_p = best
+	last_touch = best
+	pass_target = null
+	keeper_hold = 0.8
+	super_ball = -1
+
+
+# ------------------------------------------------------------------ AI
+func _ai(p: Footballer) -> void:
+	if p.busy():
+		return
+	if owner_p == p:
+		_ai_with_ball(p)
+		return
+	var ad := attack_dir(p.team)
+	var chasers := players.filter(func(o: Footballer) -> bool: return o.team == p.team and not o.is_keeper)
+	var lead_ball := ball.position + Vector3(ball.vel.x, 0, ball.vel.z) * 0.35
+	chasers.sort_custom(func(a: Footballer, b: Footballer) -> bool:
+		return a.position.distance_squared_to(lead_ball) < b.position.distance_squared_to(lead_ball))
+	var rank: int = chasers.find(p)
+	var target := p.home_pos
+	var ours := owner_p != null and owner_p.team == p.team
+	p.sprinting = false
+	if pass_target == p:
+		target = lead_ball
+		p.sprinting = true
+	elif ours:
+		# support: move ahead of the ball and stay wide
+		var lane: float = [-8.0, 8.0, -3.0, 3.0][(players.find(p) % 5 + 3) % 4]
+		var depth: float = [7.0, 5.0, -5.0, 10.0][rank % 4]
+		target = Vector3(clampf(ball.position.x + ad * depth, -16, 16), 0, lane)
+		p.sprinting = p.position.distance_to(target) > 7.0
+	elif rank == 0 or (owner_p == null and rank == 1 and p.position.distance_to(ball.position) < 5.0):
+		target = lead_ball
+		p.sprinting = p.position.distance_to(target) > 3.0
+		if owner_p and owner_p.team != p.team and not owner_p.is_keeper:
+			var d := p.position.distance_to(owner_p.position)
+			if d < 1.6 and p.think <= 0.0:
+				p.think = rng.randf_range(0.35, 0.9) * (1.0 if p.team == 0 else 1.15)
+				if rng.randf() < 0.55:
+					do_tackle(p, d > 1.3 and rng.randf() < 0.15)
+					return
+	else:
+		var own := goal_of(p.team)
+		var marks := opponents(p.team).filter(func(o: Footballer) -> bool: return not o.is_keeper and o != owner_p)
+		var mark := nearest(marks, p.home_pos.lerp(ball.position, 0.45))
+		if rank == 1:
+			target = ball.position.lerp(own, 0.35)
+		elif mark:
+			target = mark.position.lerp(own, 0.18)
+		p.sprinting = p.position.distance_to(target) > 6.0
+	var to := target - p.position
+	to.y = 0
+	p.want = to.normalized() * clampf(to.length() / 1.5, 0.0, 1.0) if to.length() > 0.35 else Vector3.ZERO
+	if p.want == Vector3.ZERO:
+		p.face_towards(ball.position)
+
+
+func _ai_with_ball(p: Footballer) -> void:
+	var goal := target_goal(p.team)
+	var dist := p.position.distance_to(goal)
+	var near := nearest(opponents(p.team), p.position)
+	var nd := near.position.distance_to(p.position)
+	var dir := (goal - p.position).normalized()
+	if nd < 3.5:  # steer around the defender
+		var away := p.position - near.position
+		dir = (dir + away.normalized() * (3.5 - nd) * 0.45).normalized()
+	if absf(p.position.z) > G.HALF_W - 2.5:
+		dir.z -= signf(p.position.z) * 0.7
+	p.want = dir.normalized()
+	p.sprinting = nd > 3.0
+	if p.think > 0.0:
+		return
+	p.think = rng.randf_range(0.25, 0.55)
+	if meter[p.team] >= 100.0 and dist < 17.0:
+		do_surge(p)
+	elif dist < 12.0 and absf(p.position.z) < 9.0 and (nd > 1.4 or rng.randf() < 0.4):
+		do_shot(p, rng.randf_range(0.45, 0.85), _best_corner(p))
+	elif nd < 2.6 and rng.randf() < 0.18:
+		do_skill(p, ["stepover", "roulette", "elastico", "rainbow"][rng.randi() % 4])
+	elif nd < 2.8 and rng.randf() < 0.55:
+		do_pass(p, (goal - p.position).normalized())
+
+
+func _keeper_ai(p: Footballer, delta: float) -> void:
+	var own := goal_of(p.team)
+	var out := attack_dir(p.team)
+	if owner_p == p:
+		p.want = Vector3.ZERO
+		p.face_towards(Vector3.ZERO)
+		keeper_hold -= delta
+		if keeper_hold <= 0.0 and not p.busy():
+			do_pass(p, Vector3(out, 0, rng.randf_range(-0.6, 0.6)))
+		return
+	if p.state == "dive":
+		_try_save(p)
+		return
+	if p.busy():
+		return
+	# incoming shot?
+	if owner_p == null and ball.vel.x * out < -7.0:
+		var t := (own.x + out * 0.6 - ball.position.x) / ball.vel.x
+		if t > 0.0 and t < 0.75:
+			var z := ball.position.z + ball.vel.z * t
+			var y := maxf(0.1, ball.position.y + ball.vel.y * t - 4.9 * t * t)
+			if absf(z) < G.GOAL_HALF + 0.6 and p.think <= 0.0 and not p.extra.get("armed", false):
+				var reaction: float = 0.22 - p.info["gk"] * 0.0016
+				p.think = reaction
+				p.extra = {"armed": true}
+			if p.extra.get("armed", false) and p.think <= 0.0 and absf(z) < G.GOAL_HALF + 0.6:
+				var side := z - p.position.z
+				p.face_towards(p.position + Vector3(out, 0, 0))
+				var local_dir := signf(side) * (1.0 if out > 0 else -1.0) * -1.0
+				var reach := clampf(absf(side) / maxf(t, 0.15), 0.0, 4.0 + p.info["gk"] * 0.035)
+				p.set_state("dive", 1.15, {"dir": -local_dir, "height": y})
+				p.vel = Vector3(0, 0, signf(side) * reach)
+				return
+		_try_save(p)
+	elif p.extra.get("armed", false):
+		p.extra = {}
+	var depth := 1.1
+	var target := own + Vector3(out * depth, 0, clampf(ball.position.z * 0.28, -1.7, 1.7))
+	if owner_p == null and ball.position.distance_to(own) < 5.0 and ball.vel.length() < 6.0:
+		target = ball.position
+	var to := target - p.position
+	to.y = 0
+	p.want = to.normalized() * clampf(to.length(), 0.0, 1.0) if to.length() > 0.15 else Vector3.ZERO
+	p.sprinting = false
+	if p.want.length() < 0.5:
+		p.face_towards(ball.position)
+	var near_owner := owner_p != null and owner_p.team != p.team and owner_p.position.distance_to(p.position) < 1.5
+	if near_owner and rng.randf() < 0.03:
+		do_tackle(p, false)
+
+
+func _try_save(p: Footballer) -> void:
+	if owner_p != null or p.extra.get("saved", false):
+		return
+	var centre := p.position + Vector3(0, clampf(p.extra.get("height", 1.0), 0.3, 2.0), 0)
+	var reach: float = 0.85 + p.info["gk"] * 0.006
+	if ball.position.distance_to(centre) > reach:
+		return
+	p.extra["saved"] = true
+	if super_ball >= 0 and rng.randf() > 0.12:
+		p.cooldown = 1.0
+		return
+	var speed := ball.vel.length()
+	var out := attack_dir(p.team)
+	stats["saves"][p.team] += 1
+	super_ball = -1
+	ball.trail.emitting = false
+	last_touch = p
+	if speed < 13.0 + p.info["gk"] * 0.04:
+		owner_p = p
+		keeper_hold = 1.4
+		p.cooldown = 0.0
+	else:
+		ball.vel = Vector3(out * speed * 0.35, rng.randf_range(2.0, 5.0), rng.randf_range(-6.0, 6.0))
+		p.cooldown = 0.5
+	G.play("kick", -3.0)
+	if not demo:
+		hud.popup("تصدي رائع!")
+
+
+# ------------------------------------------------------------------ goals & end
+func _on_goal(side: float) -> void:
+	if pending_kickoff >= 0 or over:
+		return
+	var team := 0 if side > 0 else 1
+	score[team] += 1
+	var scorer := last_touch
+	var own_goal := scorer.team != team
+	G.play("cheer")
+	G.play("horn", -8.0)
+	var text: String = "هــدف!  " + ("هدف عكسي" if own_goal else scorer.info["name"])
+	hud.banner(text, Color(1, 0.8, 0.15) if team == 0 else Color(0.4, 0.75, 1.0), 2.6)
+	for p in players:
+		p.want = Vector3.ZERO
+		if p.team == team:
+			p.set_state("celebrate", 2.8)
+	owner_p = null
+	super_ball = -1
+	ball.trail.emitting = false
+	shot_charge = -1.0
+	pending_kickoff = 1 - team
+	pause_t = 2.8
+	_add_meter(team, 5.0)
+	if score[team] >= G.goal_limit:
+		golden = true
+
+
+func _end() -> void:
+	over = true
+	Engine.time_scale = 1.0
+	G.play("horn")
+	for p in players:
+		p.want = Vector3.ZERO
+		var won: bool = score[p.team] > score[1 - p.team]
+		p.set_state("celebrate" if won else "move", 0.0)
+	_update_hud(0.0)
+	finished.emit()
+
+
+# ------------------------------------------------------------------ camera & HUD
+func _camera(delta: float) -> void:
+	if delta <= 0.0:
+		return
+	var subject := active.position if active and not demo else ball.position
+	var focus := subject.lerp(Vector3(ball.position.x, 0, ball.position.z), 0.45)
+	var pos: Vector3
+	var look: Vector3
+	var fov := 56.0
+	if cam_mode == 0:
+		pos = Vector3(focus.x - 10.5, 6.4, focus.z * 0.72)
+		look = Vector3(focus.x + 3.0, 0.4, focus.z * 0.85)
+	else:
+		pos = Vector3(focus.x * 0.75, 9.5, focus.z * 0.35 + 16.5)
+		look = Vector3(focus.x * 0.85, 0.3, focus.z * 0.5)
+		fov = 50.0
+	var charging := owner_p != null and owner_p.state == "charge"
+	if charging:
+		var f := owner_p.fwd()
+		pos = owner_p.position - f * 2.6 + Vector3(0, 1.7, 0) + Vector3(f.z, 0, -f.x) * 1.3
+		look = owner_p.position + f * 3.0 + Vector3(0, 0.9, 0)
+		fov = 48.0
+	var w := 1.0 - exp(-(9.0 if charging else 4.5) * delta / maxf(Engine.time_scale, 0.1))
+	camera.position = camera.position.lerp(pos, w)
+	var current := camera.position - camera.global_basis.z * camera.position.distance_to(look)
+	camera.look_at(current.lerp(look, minf(1.0, w * 1.8)))
+	camera.fov = lerpf(camera.fov, fov, w)
+
+
+func _update_hud(_delta: float) -> void:
+	if hud:
+		hud.refresh(self)

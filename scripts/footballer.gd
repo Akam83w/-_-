@@ -1,0 +1,145 @@
+class_name Footballer
+extends Node3D
+## One player: momentum-based movement, turning, action states and animation.
+
+var info: Dictionary
+var team := 0
+var is_keeper := false
+var home_pos := Vector3.ZERO
+var vel := Vector3.ZERO
+var facing := 0.0
+var want := Vector3.ZERO      # desired direction (length 0..1)
+var sprinting := false
+var stamina := 1.0
+var state := "move"
+var state_t := 0.0
+var state_dur := 0.0
+var extra := {}
+var cooldown := 0.0           # delay before this player may take the ball again
+var tackle_cd := 0.0
+var think := 0.0
+var model: PlayerModel
+var ring: MeshInstance3D
+
+
+func setup(data: Dictionary, team_id: int, keeper: bool, number: int) -> void:
+	info = data
+	team = team_id
+	is_keeper = keeper
+	model = PlayerModel.new()
+	add_child(model)
+	var shirt := Color(0.72, 0.05, 0.07) if team == 0 else Color(0.86, 0.88, 0.9)
+	var shorts := Color(0.05, 0.05, 0.07) if team == 0 else Color(0.06, 0.12, 0.3)
+	var trim := Color(0.95, 0.76, 0.2) if team == 0 else Color(0.06, 0.12, 0.3)
+	if keeper:
+		shirt = Color(0.95, 0.62, 0.03) if team == 0 else Color(0.04, 0.6, 0.35)
+		trim = Color(0.04, 0.04, 0.05)
+	model.setup(info, shirt, shorts, trim, number)
+	ring = MeshInstance3D.new()
+	var t := TorusMesh.new()
+	t.inner_radius = 0.48
+	t.outer_radius = 0.56
+	ring.mesh = t
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(1.0, 0.8, 0.1)
+	ring.material_override = m
+	ring.scale.y = 0.15
+	ring.position.y = 0.03
+	ring.visible = false
+	add_child(ring)
+
+
+func fwd() -> Vector3:
+	return Vector3(sin(facing), 0, cos(facing))
+
+
+func max_speed() -> float:
+	var base: float = 5.0 + info["spd"] * 0.013
+	if sprinting and stamina > 0.05:
+		base = 6.2 + info["spd"] * 0.024
+	return base
+
+
+func busy() -> bool:
+	return state != "move"
+
+
+func set_state(s: String, duration: float, data := {}) -> void:
+	state = s
+	state_t = 0.0
+	state_dur = duration
+	extra = data
+
+
+func face_towards(p: Vector3) -> void:
+	var d := p - position
+	if Vector2(d.x, d.z).length() > 0.05:
+		facing = atan2(d.x, d.z)
+
+
+func step(delta: float, has_ball: bool) -> void:
+	cooldown = maxf(0.0, cooldown - delta)
+	tackle_cd = maxf(0.0, tackle_cd - delta)
+	state_t += delta
+	if state != "move" and state_dur > 0.0 and state_t >= state_dur:
+		set_state("move", 0.0)
+	var speed := vel.length()
+	if sprinting and speed > 3.0:
+		stamina = maxf(0.0, stamina - delta * 0.09)
+	else:
+		stamina = minf(1.0, stamina + delta * 0.07)
+
+	match state:
+		"move":
+			var target := want * max_speed()
+			if has_ball:
+				target *= 0.9 + info["drb"] * 0.0006
+			if want.length() > 0.1:
+				var desired := atan2(want.x, want.z)
+				var diff := absf(angle_difference(facing, desired))
+				# faster players turn wider; sharp reversals need a planted foot
+				var rate := lerpf(13.0, 5.0, clampf(speed / 9.0, 0.0, 1.0))
+				rate *= 0.85 + info["drb"] * 0.003
+				facing = rotate_toward(facing, desired, rate * delta)
+				if diff > 1.9 and speed > 3.5:
+					target *= 0.15
+			var accel: float = 11.0 + info["spd"] * 0.05 if target.length() > speed else 19.0
+			vel = vel.move_toward(target, accel * delta)
+		"kick":
+			vel = vel.move_toward(Vector3.ZERO, 9.0 * delta)
+		"tackle":
+			vel = vel.move_toward(Vector3.ZERO, 11.0 * delta)
+		"slide":
+			vel = vel.move_toward(Vector3.ZERO, 8.0 * delta)
+		"stumble", "charge", "celebrate":
+			vel = vel.move_toward(Vector3.ZERO, 12.0 * delta)
+		"dive":
+			if state_t > 0.5:
+				vel = vel.move_toward(Vector3.ZERO, 14.0 * delta)
+		"skill":
+			pass  # velocity is scripted by the match
+	position += vel * delta
+	var lim_x := G.HALF_L - 0.45
+	var lim_z := G.HALF_W - 0.45
+	position.x = clampf(position.x, -lim_x, lim_x)
+	position.z = clampf(position.z, -lim_z, lim_z)
+
+
+func animate(delta: float) -> void:
+	var yaw := facing
+	if state == "skill" and extra.get("kind", "") == "roulette":
+		yaw += TAU * smoothstep(0.0, 1.0, state_t / state_dur)
+	var turn := angle_difference(model.rotation.y, yaw)
+	model.rotation.y = yaw
+	if state == "move" and delta > 0.0:
+		var bank := clampf(-turn / delta * vel.length() * 0.006, -0.22, 0.22)
+		model.rotation.z = lerpf(model.rotation.z, bank, 1.0 - exp(-8.0 * delta))
+	else:
+		model.rotation.z = lerpf(model.rotation.z, 0.0, 1.0 - exp(-8.0 * delta))
+	var anim := state
+	if is_keeper and state == "move" and vel.length() < 1.0:
+		anim = "ready_keeper"
+	var data := extra.duplicate()
+	data["dur"] = state_dur
+	model.animate(delta, vel.length(), anim, state_t, data)
