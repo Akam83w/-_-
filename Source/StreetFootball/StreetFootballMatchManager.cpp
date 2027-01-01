@@ -132,7 +132,19 @@ void AStreetFootballMatchManager::PerformSkill(AStreetFootballCharacter* Player,
     else if (SkillName==FName("elastico")) Player->LaunchCharacter(Side*FMath::Lerp(-180.f,420.f,.5f)+Forward*Speed*.25f,true,false);
     else if (SkillName==FName("rainbow")) { Ball->SetHeld(false); Ball->Kick(Forward,850.f,.42f); BallOwner=nullptr; }
     else Player->LaunchCharacter(Forward*Speed*.35f+Side*120.f,true,false);
-    const float Gain=SkillName==LastSkill[Team]?1.5f:3.f;
+    float Gain=3.f;
+    for (AStreetFootballCharacter* Opponent : GetPlayers())
+    {
+        if (!Opponent || TeamOf(Opponent)==Team) continue;
+        const float Distance=FVector::Dist2D(Player->GetActorLocation(),Opponent->GetActorLocation());
+        if (Distance<360.f)
+        {
+            Gain=11.f;
+            if (FVector::DotProduct(Opponent->GetActorLocation()-Player->GetActorLocation(),Forward)<0.f) Gain=17.f;
+            break;
+        }
+    }
+    if (SkillName==LastSkill[Team]) Gain*=.5f;
     AddSurgePoints(Team,Gain*(.7f+Player->DribbleSkill*.4f)); LastSkill[Team]=SkillName; SkillCooldown=.5f;
     Player->CurrentStreetSkill=SkillName;
 }
