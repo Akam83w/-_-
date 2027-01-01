@@ -20,6 +20,15 @@ void AStreetFootballAIController::ThinkStreetTactics()
     AStreetBall* Ball=Cast<AStreetBall>(UGameplayStatics::GetActorOfClass(GetWorld(),AStreetBall::StaticClass()));
     if (!Ball || !Manager) return;
     const bool bHome=Self->Tags.Contains(FName("Falcons"));
+    if (Self->bIsKeeper && Manager->BallOwner!=Self)
+    {
+        const float OwnGoalX=bHome?-1880.f:1880.f;
+        const FVector KeeperTarget(OwnGoalX,FMath::Clamp(Ball->GetActorLocation().Y,-210.f,210.f),96.f);
+        const FVector KeeperMove=(KeeperTarget-Self->GetActorLocation()).GetSafeNormal2D();
+        Self->SetMoveInput(FVector(KeeperMove.X,KeeperMove.Y,0.f));
+        Self->SetSprinting(FVector::Dist2D(Self->GetActorLocation(),Ball->GetActorLocation())<700.f);
+        return;
+    }
     if (Manager->BallOwner==Self)
     {
         const FVector Goal=Self->GetActorLocation()+FVector(bHome?4000.f:-4000.f,0,0);
