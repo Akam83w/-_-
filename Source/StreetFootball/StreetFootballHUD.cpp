@@ -2,6 +2,7 @@
 #include "StreetFootballMatchManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "Engine/Canvas.h"
+#include "CanvasItem.h"
 #include "Engine/Font.h"
 
 void AStreetFootballHUD::DrawHUD()
