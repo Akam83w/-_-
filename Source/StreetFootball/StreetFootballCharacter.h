@@ -22,6 +22,7 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Footballer") float DefenceSkill = 0.65f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Footballer") float KeeperSkill = 0.5f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Footballer") int32 ShirtNumber = 1;
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Footballer") FVector MatchStartLocation = FVector::ZeroVector;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Footballer") FText PlayerName;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Footballer") FText Nickname;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Footballer") bool bIsKeeper = false;
