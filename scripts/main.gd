@@ -440,13 +440,19 @@ func show_match_intro() -> void:
 	away_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var venue_label := _lbl(c, "الساحة: " + venue_info["name"] + "  —  " + venue_info["desc"], 18, Color(0.76, 0.84, 0.95))
 	venue_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var roster_names := PackedStringArray()
+	var home_names := PackedStringArray()
 	for player_id in G.team_home:
-		roster_names.append(G.ROSTER[player_id]["name"] + " «" + G.ROSTER[player_id]["nick"] + "»")
-	var lineup := _lbl(c, "تشكيلتك: " + "  •  ".join(roster_names), 17, Color(0.9, 0.92, 0.96))
-	lineup.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lineup.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var hint := _lbl(c, "خمسة لاعبين • مباراة إلى 7 أهداف • ساحة الشوارع", 16, Color(0.55, 0.68, 0.82))
+		home_names.append(G.ROSTER[player_id]["name"] + " «" + G.ROSTER[player_id]["nick"] + "»")
+	var away_names := PackedStringArray()
+	for player_id in G.away_team(G.team_home):
+		away_names.append(G.ROSTER[player_id]["name"] + " «" + G.ROSTER[player_id]["nick"] + "»")
+	var home_lineup := _lbl(c, "تشكيلة " + home["name"] + ": " + "  •  ".join(home_names), 16, home["shirt"])
+	home_lineup.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	home_lineup.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var away_lineup := _lbl(c, "تشكيلة " + away["name"] + ": " + "  •  ".join(away_names), 16, away["shirt"])
+	away_lineup.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	away_lineup.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var hint := _lbl(c, "خمسة ضد خمسة • مباراة إلى 7 أهداف • ساحة الشوارع", 16, Color(0.55, 0.68, 0.82))
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var enter := _btn(c, "دخول الساحة  →", func() -> void: start_match(false), 500)
 	enter.custom_minimum_size.y = 68
