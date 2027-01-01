@@ -38,6 +38,7 @@ void AStreetBall::SetHeld(bool bHeld)
 }
 void AStreetBall::ResetBall(FVector Location)
 {
+    Collision->SetSimulatePhysics(true);
     Collision->SetPhysicsLinearVelocity(FVector::ZeroVector);
     Collision->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
     SetActorLocation(Location, false, nullptr, ETeleportType::TeleportPhysics);
