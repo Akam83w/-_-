@@ -160,7 +160,8 @@ func show_help() -> void:
 	_clear_ui()
 	var c := _column(620, 60)
 	_lbl(c, "طريقة اللعب", 36, Color(1.0, 0.76, 0.12))
-	for line in ["الحركة: WASD أو الأسهم — الجري: Shift", "تمرير / تبديل اللاعب: J",
+	for line in ["الحركة: WASD أو الأسهم — الجري: Shift", "تمرير أرضي / تبديل اللاعب: J — عالية: I — بينية: O", "اضغط مطولاً لتمريرة أقوى وأبعد",
+			"للتمرير أو التسديد من لمسة واحدة: اضغط قبل وصول الكرة", "الكرة العالية: اضغط تسديد لضربة الرأس",
 			"تسديد (اضغط مطولاً للقوة) / افتكاك: K", "مهارة: L أو المسافة",
 			"مع L: للأمام قوس قزح، للخلف روليت، للجانب إيلاستيكو، بدون اتجاه ستيب أوفر",
 			"انفجار الشارع: U عندما يمتلئ المقياس", "الكاميرا: C — إيقاف مؤقت: Esc",
@@ -200,7 +201,7 @@ func show_squad() -> void:
 		b.button_pressed = picked.has(i)
 		b.custom_minimum_size = Vector2(315, 74)
 		b.add_theme_font_size_override("font_size", 17)
-		b.text = "%s «%s»\nسرعة %d  مهارة %d  تسديد %d\nدفاع %d  حراسة %d" % [r["name"], r["nick"], r["spd"], r["drb"], r["sht"], r["def"], r["gk"]]
+		b.text = "%s «%s»\nسرعة %d  مهارة %d  تسديد %d\nتمرير %d  دفاع %d  حراسة %d" % [r["name"], r["nick"], r["spd"], r["drb"], r["sht"], r["pas"], r["def"], r["gk"]]
 		b.toggled.connect(func(on: bool) -> void:
 			if on:
 				if picked.size() >= 5:

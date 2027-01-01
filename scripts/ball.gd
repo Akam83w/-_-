@@ -5,6 +5,7 @@ extends Node3D
 signal scored(goal_side: float)
 
 const R := 0.12
+const PREDICT_STEP := 0.05
 var vel := Vector3.ZERO
 var frozen := false
 var mesh: MeshInstance3D
@@ -118,6 +119,40 @@ func step(delta: float) -> void:
 			position.x = signf(position.x) * (hl - R)
 			_bounce_sound(absf(vel.x))
 			vel.x = -vel.x * 0.72
+
+
+## Where the ball will be over the next seconds (gravity, bounces, friction, walls).
+func predict(seconds: float) -> Array:
+	var out: Array = []
+	var p := position
+	var v := vel
+	var dt := PREDICT_STEP
+	for i in int(seconds / dt):
+		if p.y > R + 0.02 or absf(v.y) > 0.6:
+			v.y -= 9.81 * dt
+			v -= v * 0.06 * dt
+		else:
+			var flat := Vector2(v.x, v.z)
+			var sp := flat.length()
+			if sp > 0.0:
+				flat *= maxf(0.0, sp - (2.4 + sp * 0.08) * dt) / sp
+				v.x = flat.x
+				v.z = flat.y
+		p += v * dt
+		if p.y < R:
+			p.y = R
+			if v.y < -1.4:
+				v = Vector3(v.x * 0.86, -v.y * 0.62, v.z * 0.86)
+			else:
+				v.y = 0.0
+		if absf(p.z) > G.HALF_W - R:
+			p.z = signf(p.z) * (G.HALF_W - R)
+			v.z = -v.z * 0.72
+		if absf(p.x) > G.HALF_L - R:
+			p.x = signf(p.x) * (G.HALF_L - R)
+			v.x = -v.x * 0.72
+		out.append(p)
+	return out
 
 
 func _posts() -> void:

@@ -273,6 +273,38 @@ func animate(delta: float, speed: float, state: String, st: float, extra: Dictio
 						_torso(0.45)
 					_arm("L", -0.3, 0.9, 0.5)
 					_arm("R", -0.3, 0.9, 0.5)
+		"trap":
+			blend = 28.0
+			var ball_h: float = extra.get("height", 0.12)
+			if ball_h > 1.0:  # chest
+				_torso(-0.3)
+				_arm("L", -0.2, 0.9, 0.7)
+				_arm("R", -0.2, 0.9, 0.7)
+				_leg("L", 0.2, 0.45, 0.12)
+				_leg("R", -0.05, 0.3, 0.12)
+			elif ball_h > 0.4:  # thigh
+				_leg("R", 1.25, 1.5, 0.05)
+				_leg("L", 0.05, 0.2, 0.08)
+				_torso(-0.05)
+				_arm("L", 0.2, 0.8, 0.5)
+				_arm("R", -0.2, 0.8, 0.5)
+			else:  # inside of the foot
+				_leg("R", 0.4, 0.45, 0.22, -0.9)
+				_leg("L", 0.15, 0.5, 0.08)
+				_torso(0.18, -0.15)
+				_arm("L", 0.25, 0.5, 0.6)
+				_arm("R", -0.25, 0.5, 0.6)
+		"header":
+			blend = 24.0
+			grounded = false
+			var air := sin(clampf(st / 0.55, 0.0, 1.0) * PI)
+			hip_offset.y = 0.42 * air
+			var nod := clampf((st - 0.18) / 0.12, 0.0, 1.0)
+			_torso(lerpf(-0.35, 0.5, nod))
+			_leg("L", -0.1 * air, 1.1 * air, 0.1)
+			_leg("R", -0.35 * air, 1.5 * air, 0.1)
+			_arm("L", 0.4, 1.0, 0.6)
+			_arm("R", -0.2, 1.0, 0.6)
 		"tackle":
 			blend = 22.0
 			_leg("R", 1.05, 0.2, 0.05, -0.3)

@@ -6,18 +6,18 @@ const HALF_W := 13.0
 const GOAL_HALF := 2.4
 const GOAL_H := 2.3
 
-# speed, dribble (skill), shot, defence, keeper  (0..100)
+# speed, dribble (skill), shot, passing, defence, keeper  (0..100)
 const ROSTER := [
-	{"name": "سيف", "nick": "الصقر", "model": "a", "skin": Color(0.72, 0.50, 0.38), "hair": Color(0.06, 0.04, 0.03), "h": 1.00, "spd": 86, "drb": 90, "sht": 80, "def": 55, "gk": 20},
-	{"name": "كرّار", "nick": "المدفع", "model": "d", "skin": Color(0.66, 0.45, 0.33), "hair": Color(0.05, 0.03, 0.02), "h": 1.02, "spd": 74, "drb": 72, "sht": 93, "def": 64, "gk": 30},
-	{"name": "يونس", "nick": "الجدار", "model": "b", "skin": Color(0.36, 0.22, 0.15), "hair": Color(0.03, 0.02, 0.02), "h": 1.05, "spd": 72, "drb": 60, "sht": 70, "def": 91, "gk": 62},
-	{"name": "مصطفى", "nick": "البرق", "model": "c", "skin": Color(0.78, 0.57, 0.43), "hair": Color(0.08, 0.05, 0.03), "h": 0.97, "spd": 95, "drb": 82, "sht": 72, "def": 50, "gk": 15},
-	{"name": "حيدر", "nick": "القفاز", "model": "a", "skin": Color(0.68, 0.47, 0.35), "hair": Color(0.04, 0.03, 0.02), "h": 1.06, "spd": 66, "drb": 55, "sht": 58, "def": 70, "gk": 92},
-	{"name": "آلان", "nick": "الساحر", "model": "c", "skin": Color(0.80, 0.60, 0.47), "hair": Color(0.22, 0.13, 0.06), "h": 0.98, "spd": 82, "drb": 95, "sht": 75, "def": 45, "gk": 18},
-	{"name": "عمر", "nick": "المحرّك", "model": "d", "skin": Color(0.55, 0.36, 0.25), "hair": Color(0.04, 0.02, 0.02), "h": 1.00, "spd": 83, "drb": 76, "sht": 78, "def": 80, "gk": 35},
-	{"name": "إيثان", "nick": "الصخرة", "model": "b", "skin": Color(0.45, 0.29, 0.20), "hair": Color(0.02, 0.02, 0.02), "h": 1.03, "spd": 80, "drb": 68, "sht": 82, "def": 84, "gk": 40},
-	{"name": "رامي", "nick": "القناص", "model": "a", "skin": Color(0.76, 0.54, 0.41), "hair": Color(0.14, 0.08, 0.04), "h": 0.99, "spd": 79, "drb": 80, "sht": 89, "def": 52, "gk": 22},
-	{"name": "زيد", "nick": "الأخطبوط", "model": "d", "skin": Color(0.70, 0.49, 0.37), "hair": Color(0.07, 0.04, 0.03), "h": 1.04, "spd": 70, "drb": 58, "sht": 60, "def": 66, "gk": 86},
+	{"name": "سيف", "nick": "الصقر", "model": "a", "skin": Color(0.72, 0.50, 0.38), "hair": Color(0.06, 0.04, 0.03), "h": 1.00, "spd": 86, "drb": 90, "sht": 80, "pas": 84, "def": 55, "gk": 20},
+	{"name": "كرّار", "nick": "المدفع", "model": "d", "skin": Color(0.66, 0.45, 0.33), "hair": Color(0.05, 0.03, 0.02), "h": 1.02, "spd": 74, "drb": 72, "sht": 93, "pas": 80, "def": 64, "gk": 30},
+	{"name": "يونس", "nick": "الجدار", "model": "b", "skin": Color(0.36, 0.22, 0.15), "hair": Color(0.03, 0.02, 0.02), "h": 1.05, "spd": 72, "drb": 60, "sht": 70, "pas": 66, "def": 91, "gk": 62},
+	{"name": "مصطفى", "nick": "البرق", "model": "c", "skin": Color(0.78, 0.57, 0.43), "hair": Color(0.08, 0.05, 0.03), "h": 0.97, "spd": 95, "drb": 82, "sht": 72, "pas": 74, "def": 50, "gk": 15},
+	{"name": "حيدر", "nick": "القفاز", "model": "a", "skin": Color(0.68, 0.47, 0.35), "hair": Color(0.04, 0.03, 0.02), "h": 1.06, "spd": 66, "drb": 55, "sht": 58, "pas": 62, "def": 70, "gk": 92},
+	{"name": "آلان", "nick": "الساحر", "model": "c", "skin": Color(0.80, 0.60, 0.47), "hair": Color(0.22, 0.13, 0.06), "h": 0.98, "spd": 82, "drb": 95, "sht": 75, "pas": 93, "def": 45, "gk": 18},
+	{"name": "عمر", "nick": "المحرّك", "model": "d", "skin": Color(0.55, 0.36, 0.25), "hair": Color(0.04, 0.02, 0.02), "h": 1.00, "spd": 83, "drb": 76, "sht": 78, "pas": 88, "def": 80, "gk": 35},
+	{"name": "إيثان", "nick": "الصخرة", "model": "b", "skin": Color(0.45, 0.29, 0.20), "hair": Color(0.02, 0.02, 0.02), "h": 1.03, "spd": 80, "drb": 68, "sht": 82, "pas": 70, "def": 84, "gk": 40},
+	{"name": "رامي", "nick": "القناص", "model": "a", "skin": Color(0.76, 0.54, 0.41), "hair": Color(0.14, 0.08, 0.04), "h": 0.99, "spd": 79, "drb": 80, "sht": 89, "pas": 78, "def": 52, "gk": 22},
+	{"name": "زيد", "nick": "الأخطبوط", "model": "d", "skin": Color(0.70, 0.49, 0.37), "hair": Color(0.07, 0.04, 0.03), "h": 1.04, "spd": 70, "drb": 58, "sht": 60, "pas": 60, "def": 66, "gk": 86},
 ]
 
 const VENUES := [
@@ -66,9 +66,11 @@ func _setup_input() -> void:
 		"move_right": [[KEY_D, KEY_RIGHT], [], [JOY_AXIS_LEFT_X, 1.0]],
 		"sprint": [[KEY_SHIFT], [JOY_BUTTON_RIGHT_SHOULDER], []],
 		"pass": [[KEY_J], [JOY_BUTTON_A], []],
+		"lob": [[KEY_I], [JOY_BUTTON_LEFT_SHOULDER], []],
+		"through": [[KEY_O], [JOY_BUTTON_Y], []],
 		"shoot": [[KEY_K], [JOY_BUTTON_X], []],
 		"skill": [[KEY_L, KEY_SPACE], [JOY_BUTTON_B], []],
-		"surge": [[KEY_U], [JOY_BUTTON_Y], []],
+		"surge": [[KEY_U], [], [JOY_AXIS_TRIGGER_RIGHT, 1.0]],
 		"camera": [[KEY_C], [JOY_BUTTON_BACK], []],
 		"pause": [[KEY_ESCAPE, KEY_P], [JOY_BUTTON_START], []],
 	}

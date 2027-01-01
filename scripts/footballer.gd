@@ -108,6 +108,12 @@ func step(delta: float, has_ball: bool) -> void:
 			vel = vel.move_toward(target, accel * delta)
 		"kick":
 			vel = vel.move_toward(Vector3.ZERO, 9.0 * delta)
+		"trap":
+			vel = vel.move_toward(want * 3.0, 12.0 * delta)
+			if want.length() > 0.1:
+				facing = rotate_toward(facing, atan2(want.x, want.z), 7.0 * delta)
+		"header":
+			vel = vel.move_toward(Vector3.ZERO, 5.0 * delta)
 		"tackle":
 			vel = vel.move_toward(Vector3.ZERO, 11.0 * delta)
 		"slide":

@@ -21,7 +21,12 @@ var golden := false
 var over := false
 var pause_t := 1.6            # kick-off / celebration timer
 var pending_kickoff := -1
-var shot_charge := -1.0
+var shot_charge := -1.0        # 0..1 while a kick button is held
+var charge_kind := "shoot"    # shoot / pass / lob / through
+var queued := {}              # first-time action pressed before the ball arrived
+var pass_point := Vector3.ZERO
+var pass_from_team := -1
+var _path: Array = []         # predicted flight of the loose ball, refreshed every frame
 var cam_mode := 0
 var touch_phase := 0.0
 var skill_note := {}
@@ -29,7 +34,7 @@ var last_skill := ["", ""]
 var pass_target: Footballer = null
 var super_ball := -1          # team that owns the flying super shot
 var keeper_hold := 0.0
-var stats := {"shots": [0, 0], "passes": [0, 0], "tackles": [0, 0], "skills": [0, 0], "saves": [0, 0], "surges": [0, 0]}
+var stats := {"shots": [0, 0], "passes": [0, 0], "tackles": [0, 0], "skills": [0, 0], "saves": [0, 0], "surges": [0, 0], "lobs": [0, 0], "through": [0, 0], "headers": [0, 0], "completed": [0, 0]}
 var rng := RandomNumberGenerator.new()
 
 
@@ -116,6 +121,8 @@ func _kickoff(team: int) -> void:
 	super_ball = -1
 	shot_charge = -1.0
 	pass_target = null
+	queued = {}
+	pass_from_team = -1
 	var ours := players.filter(func(o: Footballer) -> bool: return o.team == 0 and not o.is_keeper)
 	active = taker if team == 0 else nearest(ours, ball.position)
 	pause_t = 1.4
@@ -158,6 +165,7 @@ func _physics_process(delta: float) -> void:
 				_end()
 				return
 
+	_path = ball.predict(2.2) if owner_p == null else []
 	for p in players:
 		p.think -= delta
 		if p == active and not demo and not p.is_keeper:
@@ -204,34 +212,80 @@ func _input_dir() -> Vector3:
 
 func _control(p: Footballer, delta: float) -> void:
 	var dir := _input_dir()
+	var have := owner_p == p
+	var receiving := pass_target == p and owner_p == null
 	p.want = dir
 	p.sprinting = Input.is_action_pressed("sprint")
+	if receiving and dir.length() < 0.2:  # receive assist: meet the ball
+		_run_to(p, intercept_point(p))
 	if Input.is_action_just_pressed("camera"):
 		cam_mode = 1 - cam_mode
-	var have := owner_p == p
-	if have and not p.busy():
-		if Input.is_action_just_pressed("pass"):
-			do_pass(p, dir)
-		elif Input.is_action_just_pressed("surge") and meter[p.team] >= 100.0:
+	var free := not p.busy() or p.state == "trap"
+	var aerial := owner_p == null and ball.position.y > 0.5 and _flat_dist(p, ball.position) < 2.2
+	if shot_charge < 0.0 and free:
+		if have and Input.is_action_just_pressed("surge") and meter[p.team] >= 100.0:
 			do_surge(p)
-		elif Input.is_action_just_pressed("skill"):
+		elif have and Input.is_action_just_pressed("skill"):
 			do_skill(p, _skill_for(p, dir))
-		elif Input.is_action_just_pressed("shoot"):
-			shot_charge = 0.0
-	if shot_charge >= 0.0:
-		if not have or p.busy():
-			shot_charge = -1.0
 		else:
-			shot_charge = minf(1.0, shot_charge + delta * 1.5)
-			if not Input.is_action_pressed("shoot"):
-				var aim := dir.z * 2.1 if absf(dir.z) > 0.3 else _best_corner(p)
-				do_shot(p, shot_charge, aim)
-				shot_charge = -1.0
-	elif not have and not p.busy():
-		if Input.is_action_just_pressed("pass"):
-			_switch_player()
-		elif Input.is_action_just_pressed("shoot") or Input.is_action_just_pressed("skill"):
-			do_tackle(p, p.sprinting and p.vel.length() > 5.0)
+			for kind in ["shoot", "pass", "lob", "through"]:
+				if not Input.is_action_just_pressed(kind):
+					continue
+				if have or receiving or aerial:
+					charge_kind = kind
+					shot_charge = 0.0
+				elif kind == "pass":
+					_switch_player()
+				elif kind == "shoot":
+					do_tackle(p, p.sprinting and p.vel.length() > 5.0)
+				break
+			if not have and not receiving and Input.is_action_just_pressed("skill"):
+				do_tackle(p, p.sprinting and p.vel.length() > 5.0)
+	if shot_charge >= 0.0:
+		shot_charge = minf(1.0, shot_charge + delta * 1.5)
+		if not Input.is_action_pressed(charge_kind):
+			if owner_p == p:
+				_kick(p, charge_kind, shot_charge, dir)
+			else:  # pressed early: play it first time on contact
+				queued = {"p": p, "kind": charge_kind, "power": shot_charge, "dir": dir, "ttl": 0.9}
+			shot_charge = -1.0
+		elif owner_p != null and owner_p != p:
+			shot_charge = -1.0
+
+
+func _kick(p: Footballer, kind: String, power: float, dir: Vector3) -> void:
+	if kind == "shoot":
+		var aim := dir.z * 2.1 if absf(dir.z) > 0.3 else _best_corner(p)
+		do_shot(p, power, aim)
+	else:
+		do_pass(p, dir, "ground" if kind == "pass" else kind, power)
+
+
+func _flat_dist(p: Footballer, point: Vector3) -> float:
+	return Vector2(point.x - p.position.x, point.z - p.position.z).length()
+
+
+func _run_to(p: Footballer, target: Vector3) -> void:
+	var to := target - p.position
+	to.y = 0
+	p.want = to.normalized() * clampf(to.length() / 0.8, 0.0, 1.0) if to.length() > 0.2 else Vector3.ZERO
+	p.sprinting = to.length() > 2.5
+	if p.want == Vector3.ZERO:
+		p.face_towards(ball.position)
+
+
+## First point on the ball's predicted path that this player can reach in time.
+func intercept_point(p: Footballer) -> Vector3:
+	if _path.is_empty():
+		return ball.position
+	var speed: float = 6.2 + p.info["spd"] * 0.02
+	for i in _path.size():
+		var q: Vector3 = _path[i]
+		var t := (i + 1) * Ball.PREDICT_STEP
+		if q.y < 1.35 and _flat_dist(p, q) <= speed * maxf(0.0, t - 0.15) + 0.5:
+			return Vector3(q.x, 0, q.z)
+	var last: Vector3 = _path[_path.size() - 1]
+	return Vector3(last.x, 0, last.z)
 
 
 func _skill_for(p: Footballer, dir: Vector3) -> String:
@@ -265,38 +319,110 @@ func _pick_active() -> void:
 # ------------------------------------------------------------------ actions
 func _release(p: Footballer, v: Vector3, cool := 0.35) -> void:
 	owner_p = null
+	queued = {}
+	pass_from_team = -1
 	ball.vel = v
 	p.cooldown = cool
 	last_touch = p
 	G.play("kick", linear_to_db(clampf(v.length() / 22.0, 0.25, 1.0)))
 
 
-func do_pass(p: Footballer, dir: Vector3) -> void:
+## kind: ground / lob / through.  power 0..1 is how long the button was held (tap = automatic).
+func do_pass(p: Footballer, dir: Vector3, kind := "ground", power := 0.0) -> void:
+	var first_time := owner_p == p and p.state == "trap"
 	var aim := dir.normalized() if dir.length() > 0.3 else p.fwd()
+	var wanted := lerpf(6.0, 28.0, clampf((power - 0.15) / 0.85, 0.0, 1.0))
+	var ad := attack_dir(p.team)
 	var best: Footballer = null
 	var score_best := INF
 	for m: Footballer in mates(p):
 		var to := m.position - p.position
-		var dist := to.length()
-		var s := aim.angle_to(to) * 2.2 + dist * 0.035 + (2.0 if m.is_keeper else 0.0)
-		for o: Footballer in opponents(p.team):  # blocked lane
-			var t := clampf((o.position - p.position).dot(to) / (dist * dist), 0.0, 1.0)
-			if o.position.distance_to(p.position + to * t) < 1.0:
-				s += 0.7
+		var dist := maxf(to.length(), 0.1)
+		var s := aim.angle_to(to) * 2.4 + dist * 0.025 + (2.5 if m.is_keeper else 0.0)
+		if power > 0.25:
+			s += absf(dist - wanted) * 0.09
+		if kind == "through":
+			s -= to.x * ad * 0.05
+		if kind != "lob":
+			for o: Footballer in opponents(p.team):  # blocked lane
+				var t := clampf((o.position - p.position).dot(to) / (dist * dist), 0.0, 1.0)
+				if o.position.distance_to(p.position + to * t) < 1.0:
+					s += 0.7
 		if s < score_best:
 			score_best = s
 			best = m
 	if best == null:
 		return
-	var lead := best.position + best.vel * (p.position.distance_to(best.position) / 15.0) * 0.8
-	var d := lead - p.position
-	var speed := clampf(sqrt(30.0 + 5.6 * d.length()), 7.0, 19.0)
-	p.face_towards(lead)
-	p.set_state("kick", 0.34, {"power": 0.2})
+	var target := best.position
+	if kind == "through":  # into the space ahead of the runner
+		var run := Vector3(ad, 0, 0)
+		if best.vel.length() > 1.5:
+			run = (run + best.vel.normalized()).normalized()
+		target += run * (3.5 + power * 6.0)
+	else:
+		var eta := p.position.distance_to(best.position) / 13.0
+		target += best.vel * minf(eta, 1.0) * 0.85
+	target.x = clampf(target.x, -G.HALF_L + 2.0, G.HALF_L - 2.0)
+	target.z = clampf(target.z, -G.HALF_W + 1.2, G.HALF_W - 1.2)
+	var d := target - ball.position
+	d.y = 0
+	var dist2 := d.length()
+	var pressure := 1.0 if nearest(opponents(p.team), p.position).position.distance_to(p.position) < 1.6 else 0.0
+	var error: float = (100.0 - p.info["pas"]) * 0.0007 + pressure * 0.022 + (0.025 if first_time else 0.0)
+	var flat := d.normalized().rotated(Vector3.UP, rng.randfn(0.0, error))
+	var v: Vector3
+	if kind == "lob":
+		var flight := clampf(0.8 + dist2 * 0.033, 0.95, 1.6)
+		v = flat * (dist2 * 0.93 / flight * (1.0 + flight * 0.03))
+		v.y = (Ball.R - ball.position.y) / flight + 0.5 * 9.81 * flight * 1.03
+		stats["lobs"][p.team] += 1
+	else:
+		var arrive := 6.0 if kind == "ground" else 3.0
+		var speed := sqrt(arrive * arrive + 6.4 * dist2)
+		speed *= 1.0 + maxf(0.0, power - 0.5) * 0.25
+		v = flat * clampf(speed, 8.0, 21.0)
+		if kind == "through":
+			stats["through"][p.team] += 1
+	p.face_towards(target)
+	p.set_state("kick", 0.34, {"power": 0.55 if kind == "lob" else 0.2})
 	p.state_t = 0.09
-	_release(p, d.normalized() * speed)
+	pass_point = target
+	_release(p, v)
 	pass_target = best
+	pass_from_team = p.team
 	stats["passes"][p.team] += 1
+
+
+## Header (ball above the waist) or volley.
+func do_header(p: Footballer, shoot: bool, dir: Vector3) -> void:
+	var high := ball.position.y > 1.15
+	if high:
+		p.set_state("header", 0.6)
+		stats["headers"][p.team] += 1
+	else:
+		p.set_state("kick", 0.4, {"power": 0.8})
+		p.state_t = 0.1
+	var goal := target_goal(p.team)
+	queued = {}
+	pass_from_team = -1
+	if shoot:
+		var aim_z := dir.z * 2.0 if absf(dir.z) > 0.3 else _best_corner(p)
+		var flat := goal + Vector3(0, 0, aim_z) - ball.position
+		flat.y = 0
+		var speed: float = (12.0 if high else 17.0) + p.info["sht"] * 0.06
+		var v := flat.normalized().rotated(Vector3.UP, rng.randfn(0.0, (100.0 - p.info["sht"]) * 0.0018)) * speed
+		var t := flat.length() / speed
+		v.y = (0.8 - ball.position.y) / t + 4.9 * t
+		p.face_towards(goal)
+		pass_target = null
+		_release(p, v, 0.6)
+		stats["shots"][p.team] += 1
+	else:
+		do_pass(p, dir, "ground", 0.0)
+		if high:  # a headed pass stays in the air and drops to the receiver
+			ball.vel *= 0.75
+			ball.vel.y = 1.2
+			p.set_state("header", 0.6)
 
 
 func _best_corner(p: Footballer) -> float:
@@ -501,25 +627,38 @@ func _update_ball(delta: float) -> void:
 	if super_ball >= 0 and ball.vel.length() < 14.0:
 		super_ball = -1
 		ball.trail.emitting = false
+	if not queued.is_empty():
+		queued["ttl"] -= delta
+		if queued["ttl"] <= 0.0:
+			queued = {}
+	if super_ball >= 0:
+		# a super shot cannot be trapped by outfield players
+		var gks := players.filter(func(o: Footballer) -> bool: return o.is_keeper and o.cooldown <= 0.0)
+		for k: Footballer in gks:
+			if _flat_dist(k, ball.position) < 0.78 and ball.position.y < 2.0 and ball.vel.length() <= 9.0:
+				_take(k)
+		return
+	if _try_aerial():
+		return
 	# who can take a loose ball
 	var best: Footballer = null
-	var bd := 0.78
+	var bd := INF
 	for p in players:
-		if p.cooldown > 0.0 or p.state in ["stumble", "slide", "dive", "celebrate"]:
+		if p.cooldown > 0.0 or p.state in ["stumble", "slide", "dive", "celebrate", "header"]:
 			continue
-		var d := Vector2(ball.position.x - p.position.x, ball.position.z - p.position.z).length()
-		var max_h := 2.0 if p.is_keeper else 0.9
+		var intended := pass_target == p
+		var d := _flat_dist(p, ball.position)
+		var max_h := 2.0 if p.is_keeper else (1.5 if intended else 1.1)
+		var radius := 1.0 if intended else 0.75
 		if p.is_keeper and ball.vel.length() > 9.0:
 			continue  # fast balls have to be saved, not collected
-		if d < bd and ball.position.y < max_h:
-			bd = d
+		if d < radius and d - radius < bd and ball.position.y < max_h:
+			bd = d - radius
 			best = p
 	if best == null:
 		return
-	if super_ball >= 0:
-		return
 	var rel := (ball.vel - best.vel).length()
-	if rel > 17.0 and not best.is_keeper:  # too hot to control: deflection
+	if rel > (24.0 if pass_target == best else 17.0) and not best.is_keeper:  # too hot: deflection
 		var n := (ball.position - best.position)
 		n.y = 0
 		ball.vel = ball.vel.bounce(n.normalized()) * 0.4
@@ -527,11 +666,60 @@ func _update_ball(delta: float) -> void:
 		last_touch = best
 		G.play("kick", -6.0)
 		return
-	owner_p = best
-	last_touch = best
+	_take(best)
+
+
+## Possession changes hands: first touch, or the queued first-time action.
+func _take(p: Footballer) -> void:
+	var height := ball.position.y
+	var rel := (ball.vel - p.vel).length()
+	if pass_from_team == p.team:
+		stats["completed"][p.team] += 1
+	pass_from_team = -1
+	owner_p = p
+	last_touch = p
 	pass_target = null
 	keeper_hold = 0.8
 	super_ball = -1
+	ball.trail.emitting = false
+	if not queued.is_empty() and queued["p"] == p:
+		var q := queued
+		queued = {}
+		p.set_state("trap", 0.2, {"height": height})
+		_kick(p, q["kind"], q["power"], q["dir"])
+		return
+	if not p.is_keeper and (rel > 7.0 or height > 0.4):
+		# better dribblers kill the ball faster
+		var dur: float = lerpf(0.4, 0.18, p.info["drb"] / 100.0) + (0.12 if height > 0.6 else 0.0)
+		p.set_state("trap", dur, {"height": height})
+
+
+## Balls above the knee can be headed or volleyed.
+func _try_aerial() -> bool:
+	var y := ball.position.y
+	if y < 0.5 or y > 2.35:
+		return false
+	for p in players:
+		if p.is_keeper or p.cooldown > 0.0 or (p.busy() and p.state != "trap"):
+			continue
+		if _flat_dist(p, ball.position) > 0.9:
+			continue
+		var human := p == active and not demo
+		if human:
+			if queued.is_empty() or queued["p"] != p:
+				continue
+			do_header(p, queued["kind"] == "shoot", queued["dir"])
+			return true
+		# the AI only heads when there is a reason: a chance to score, or a challenge
+		var goal_dist := p.position.distance_to(target_goal(p.team))
+		if goal_dist < 10.0 and y > 0.8:
+			do_header(p, true, Vector3.ZERO)
+			return true
+		var pressed := nearest(opponents(p.team), p.position).position.distance_to(p.position) < 1.7
+		if y > 1.3 and pressed:
+			do_header(p, false, Vector3(attack_dir(p.team), 0, 0))
+			return true
+	return false
 
 
 # ------------------------------------------------------------------ AI
@@ -550,9 +738,13 @@ func _ai(p: Footballer) -> void:
 	var target := p.home_pos
 	var ours := owner_p != null and owner_p.team == p.team
 	p.sprinting = false
-	if pass_target == p:
-		target = lead_ball
-		p.sprinting = true
+	if pass_target == p and owner_p == null:
+		_run_to(p, intercept_point(p))
+		return
+	if owner_p == null:
+		lead_ball = intercept_point(p)
+	if false:
+		pass
 	elif ours:
 		# support: move ahead of the ball and stay wide
 		var lane: float = [-8.0, 8.0, -3.0, 3.0][(players.find(p) % 5 + 3) % 4]
@@ -607,8 +799,14 @@ func _ai_with_ball(p: Footballer) -> void:
 		do_shot(p, rng.randf_range(0.45, 0.85), _best_corner(p))
 	elif nd < 2.6 and rng.randf() < 0.18:
 		do_skill(p, ["stepover", "roulette", "elastico", "rainbow"][rng.randi() % 4])
-	elif nd < 2.8 and rng.randf() < 0.55:
-		do_pass(p, (goal - p.position).normalized())
+	elif (nd < 2.8 and rng.randf() < 0.6) or rng.randf() < 0.1:
+		var roll := rng.randf()
+		var kind := "ground"
+		if roll < 0.22:
+			kind = "through"
+		elif roll < 0.38 and dist < 30.0:
+			kind = "lob"
+		do_pass(p, (goal - p.position).normalized(), kind, 0.0)
 
 
 func _keeper_ai(p: Footballer, delta: float) -> void:

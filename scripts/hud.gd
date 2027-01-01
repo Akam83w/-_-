@@ -110,6 +110,8 @@ func _paint() -> void:
 		draw_node.draw_rect(Rect2(cx - 130, size.y - 150, 260, 16), Color(0, 0, 0, 0.7))
 		var c := Color(0.3, 0.9, 0.3) if m.shot_charge < 0.85 else Color(1.0, 0.2, 0.1)
 		draw_node.draw_rect(Rect2(cx - 127, size.y - 147, 254 * m.shot_charge, 10), c)
+		var names := {"shoot": "تسديدة", "pass": "تمريرة أرضية", "lob": "تمريرة عالية", "through": "تمريرة بينية"}
+		_text(Vector2(cx, size.y - 156), names[m.charge_kind], 18, Color.WHITE, 300)
 	# radar
 	var rw := 190.0
 	var rh := rw * G.HALF_W / G.HALF_L
@@ -126,4 +128,4 @@ func _paint() -> void:
 			draw_node.draw_arc(to_map.call(p.position), 6.5, 0, TAU, 16, Color(1, 0.8, 0.1), 2.0)
 	draw_node.draw_circle(to_map.call(m.ball.position), 3.0, Color(1, 0.65, 0.05))
 	if touch == null and not m.demo and m.time_left > G.match_seconds - 12.0:
-		_text(Vector2(cx, size.y - rh - 30), "WASD حركة · Shift جري · J تمرير · K تسديد/افتكاك · L مهارة · U انفجار · C كاميرا", 17, Color(1, 1, 1, 0.85), 900)
+		_text(Vector2(cx, size.y - rh - 30), "WASD حركة · Shift جري · J أرضية · I عالية · O بينية · K تسديد · L مهارة · U انفجار", 17, Color(1, 1, 1, 0.85), 900)

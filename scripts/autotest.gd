@@ -14,6 +14,8 @@ func run(m: Node, args: PackedStringArray) -> void:
 			_sim(int(a.split("=")[1]))
 		elif a.begins_with("--fuzz="):
 			_fuzz(int(a.split("=")[1]))
+		elif a.begins_with("--passes="):
+			_passes(int(a.split("=")[1]))
 		elif a.begins_with("--shots="):
 			_shots(a.split("=")[1])
 
@@ -105,7 +107,7 @@ func _fuzz(seconds: int) -> void:
 	m.hud.add_child(t)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
-	var actions := ["move_up", "move_down", "move_left", "move_right", "sprint", "pass", "shoot", "skill", "surge", "camera"]
+	var actions := ["move_up", "move_down", "move_left", "move_right", "sprint", "pass", "lob", "through", "shoot", "skill", "surge", "camera"]
 	for i in seconds * 60:
 		if i % 7 == 0:
 			var a: String = actions[rng.randi() % actions.size()]
@@ -135,3 +137,46 @@ func _fuzz(seconds: int) -> void:
 	main.show_help()
 	await _wait(5)
 	get_tree().quit(0)
+
+
+## Pass accuracy with no opponents in the way: does the chosen team-mate receive it?
+func _passes(tries: int) -> void:
+	main.start_match(true)
+	var m: Match = main.match_node
+	m.rng.seed = 11
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 12
+	await get_tree().physics_frame
+	var failed := false
+	for kind in ["ground", "lob", "through"]:
+		var got := 0
+		for i in tries:
+			m.pause_t = 0.0
+			for p in m.players:
+				p.position = Vector3(-18, 0, -12 + 2.5 * m.players.find(p))
+				p.vel = Vector3.ZERO
+				p.set_state("move", 0.0)
+				p.cooldown = 99.0
+			var from: Footballer = m.players[1]
+			var to: Footballer = m.players[3]
+			for p in [from, to]:
+				p.cooldown = 0.0
+			from.position = Vector3(rng.randf_range(-6, 0), 0, rng.randf_range(-8, 8))
+			to.position = from.position + Vector3(rng.randf_range(5, 13), 0, rng.randf_range(-6, 6))
+			to.position.z = clampf(to.position.z, -11.0, 11.0)
+			m.owner_p = from
+			m.ball.position = from.position + Vector3(0.5, Ball.R, 0)
+			m.meter = [0.0, 0.0]
+			m.do_pass(from, to.position - from.position, kind)
+			var chosen: Footballer = m.pass_target
+			chosen.cooldown = 0.0
+			from.think = 99.0
+			for f in 240:
+				await get_tree().physics_frame
+				if m.owner_p != null:
+					break
+			if m.owner_p == chosen:
+				got += 1
+		print("PASS %s: received %d/%d" % [kind, got, tries])
+		failed = failed or got < tries * 0.85
+	get_tree().quit(1 if failed else 0)

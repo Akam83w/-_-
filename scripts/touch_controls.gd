@@ -6,6 +6,8 @@ const BUTTONS := [
 	["shoot", "تسديد", Vector2(-120, -120), 62.0],
 	["pass", "تمرير", Vector2(-260, -95), 52.0],
 	["skill", "مهارة", Vector2(-130, -265), 52.0],
+	["lob", "عالية", Vector2(-385, -212), 46.0],
+	["through", "بينية", Vector2(-395, -95), 46.0],
 	["sprint", "جري", Vector2(-270, -225), 50.0],
 	["surge", "انفجار", Vector2(-75, -385), 44.0],
 	["pause", "II", Vector2(-50, -560), 28.0],
@@ -64,7 +66,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _exit_tree() -> void:
-	for a in ["move_left", "move_right", "move_up", "move_down", "shoot", "pass", "skill", "sprint", "surge", "pause"]:
+	for a in ["move_left", "move_right", "move_up", "move_down", "shoot", "pass", "lob", "through", "skill", "sprint", "surge", "pause"]:
 		Input.action_release(a)
 
 
