@@ -31,7 +31,7 @@ void AStreetFootballAIController::ThinkStreetTactics()
     }
     if (Manager->BallOwner==Self)
     {
-        const FVector Goal=Self->GetActorLocation()+FVector(bHome?4000.f:-4000.f,0,0);
+        const FVector Goal(bHome?2000.f:-2000.f,0.f,Self->GetActorLocation().Z);
         const float GoalDistance=FVector::Dist2D(Self->GetActorLocation(),Goal);
         AStreetFootballCharacter* NearestOpponent=nullptr; float OpponentDistance=FLT_MAX;
         for (TActorIterator<AStreetFootballCharacter> It(GetWorld());It;++It)
