@@ -32,5 +32,5 @@ protected:
 private:
     FVector SmoothedVelocity = FVector::ZeroVector;
     void MoveForward(float Value);
-    void MoveRight(float Value);\n    void HandlePass();\n    void HandleShootPressed();\n    void HandleShootReleased();\n    void HandleSkill();\n    void HandleGamebreaker();\n    void HandleTackle();\n    bool bChargingShot = false;\n    float ShotCharge = 0.f;
+    void MoveRight(float Value);\n    void HandlePass();\n    void HandleShootPressed();\n    void HandleShootReleased();\n    void HandleSkill();\n    void HandleGamebreaker();\n    void HandleTackle();\n    void HandleSprintPressed();\n    void HandleSprintReleased();\n    bool bChargingShot = false;\n    float ShotCharge = 0.f;
 };
