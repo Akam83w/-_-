@@ -21,6 +21,8 @@ void AStreetFootballCharacter::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
     const float TargetSpeed = bSprinting ? SprintSpeed : MaxRunSpeed;
     GetCharacterMovement()->MaxWalkSpeed = FMath::FInterpTo(GetCharacterMovement()->MaxWalkSpeed, TargetSpeed, DeltaSeconds, 4.f);
+    if (bSprinting && GetVelocity().Size2D() > 300.f) Stamina = FMath::Max(0.f, Stamina - DeltaSeconds * 0.09f);
+    else Stamina = FMath::Min(1.f, Stamina + DeltaSeconds * 0.07f);
     if (!DesiredMove.IsNearlyZero())
     {
         const FRotator TargetRotation = DesiredMove.ToOrientationRotator();
