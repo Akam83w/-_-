@@ -9,6 +9,7 @@ class STREETFOOTBALL_API AStreetFootballGameMode : public AGameModeBase
     GENERATED_BODY()
 public:
     AStreetFootballGameMode();
+    virtual void BeginPlay() override;
     UPROPERTY(EditDefaultsOnly, Category="Match") TSubclassOf<class AStreetFootballCharacter> FootballerClass;
     UPROPERTY(EditDefaultsOnly, Category="Match") TSubclassOf<class AActor> BallClass;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Match") int32 PlayersPerTeam = 5;
