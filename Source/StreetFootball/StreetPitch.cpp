@@ -1,7 +1,7 @@
 #include "StreetPitch.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
-#include "UObject/ConstructorHelpers.h"
+
 #include "Materials/MaterialInstanceDynamic.h"
 
 AStreetPitch::AStreetPitch()
