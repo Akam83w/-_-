@@ -18,7 +18,7 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Match") float FalconsSurge = 0.f;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Match") float WolvesSurge = 0.f;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Match") TObjectPtr<class AStreetFootballCharacter> BallOwner;
-    UFUNCTION(BlueprintCallable, Category="Match") void PassBall(AStreetFootballCharacter* Player);
+    UFUNCTION(BlueprintCallable, Category="Match") void PassBall(AStreetFootballCharacter* Player);\n    UFUNCTION(BlueprintCallable, Category="Match") void SwitchControlledPlayer(class APlayerController* Controller);
     UFUNCTION(BlueprintCallable, Category="Match") void ShootBall(AStreetFootballCharacter* Player, float Charge, float SideAim = 0.f);
     UFUNCTION(BlueprintCallable, Category="Match") void PerformSkill(AStreetFootballCharacter* Player, FName SkillName);
     UFUNCTION(BlueprintCallable, Category="Match") void AttemptTackle(AStreetFootballCharacter* Player, bool bSlide);
