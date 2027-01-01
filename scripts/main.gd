@@ -389,6 +389,7 @@ func show_venue() -> void:
 
 func show_match_intro() -> void:
 	screen = "intro"
+	_t = 0.0
 	_clear_ui()
 	if world == null:
 		_backdrop()
