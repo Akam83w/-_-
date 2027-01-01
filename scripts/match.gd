@@ -565,14 +565,16 @@ func _resolve_skill() -> void:
 	if p.state == "skill":
 		return
 	var gain := 3.0
-	var text := "مهارة"
+	var move_names := {"stepover": "ستيب أوفر", "roulette": "روليت", "elastico": "إيلاستيكو", "rainbow": "قوس قزح", "body_feint": "خداع بالجسم", "dragback": "سحب للخلف", "nutmeg": "كوبري", "heel_flick": "رفع بالكعب"}
+	var move_name: String = move_names.get(skill_note["kind"], "مهارة")
+	var text := move_name
 	var near: Footballer = skill_note["near"]
 	if skill_note["contested"]:
 		gain = 11.0
-		text = "راوغه!"
+		text = "راوغه بـ " + move_name
 		if (near.position - p.position).dot(p.fwd()) < 0.0:
 			gain = 17.0
-			text = "تجاوز رهيب!"
+			text = "تجاوز رهيب بـ " + move_name
 	if last_skill[p.team] == skill_note["kind"]:
 		gain *= 0.5
 	last_skill[p.team] = skill_note["kind"]
