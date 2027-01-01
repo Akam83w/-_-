@@ -54,6 +54,8 @@ func _center(key: String) -> Vector2:
 
 func _key_at(p: Vector2) -> String:
 	for key in ACTIONS:
+		if key == "shoot" and not _has_ball():
+			continue
 		if p.distance_to(_center(key)) <= float(_sizes[key]) + 12.0:
 			return key
 	return ""
@@ -131,7 +133,7 @@ func _exit_tree() -> void:
 func _label_for(key: String) -> String:
 	var have := _has_ball()
 	match key:
-		"shoot": return "تسديد" if have else "افتكاك"
+		"shoot": return "تسديد" if have else ""
 		"pass": return "تمرير" if have else "تبديل"
 		"skill": return "مهارة" if have else "ضغط"
 		"sprint": return "ركض"
@@ -145,6 +147,8 @@ func _draw() -> void:
 	draw_circle(Vector2(42, 42), 23, Color(0.02, 0.04, 0.08, 0.72))
 	draw_string(G.font, Vector2(29, 49), "⚙", HORIZONTAL_ALIGNMENT_LEFT, 30, 20, Color.WHITE)
 	for key in ACTIONS:
+		if key == "shoot" and not _has_ball():
+			continue
 		var c := _center(key)
 		var r: float = _sizes[key]
 		var active := _held.values().has(key)
