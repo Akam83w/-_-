@@ -78,6 +78,28 @@ void AStreetPitch::BuildVenue()
         AdB = FLinearColor(0.02f, 0.48f, 0.62f);
     }
 
+    // Six selectable event-venue palettes, including the supplied Riga photo layout.
+    if (Venue == EStreetVenue::RigaArena)
+    {
+        Floor = FLinearColor(0.105f, 0.115f, 0.12f);
+        Wall = FLinearColor(0.035f, 0.045f, 0.055f);
+        Metal = FLinearColor(0.28f, 0.31f, 0.34f);
+        Mark = FLinearColor(0.92f, 0.92f, 0.88f);
+        Seat = FLinearColor(0.10f, 0.13f, 0.16f);
+        AdA = FLinearColor(0.78f, 0.10f, 0.08f);
+        AdB = FLinearColor(0.06f, 0.36f, 0.72f);
+    }
+    else if (Venue == EStreetVenue::WarehouseNight)
+    {
+        Floor = FLinearColor(0.12f, 0.13f, 0.14f);
+        Wall = FLinearColor(0.08f, 0.09f, 0.10f);
+        Metal = FLinearColor(0.24f, 0.25f, 0.26f);
+        Mark = FLinearColor(0.90f, 0.78f, 0.42f);
+        Seat = FLinearColor(0.12f, 0.13f, 0.14f);
+        AdA = FLinearColor(0.80f, 0.28f, 0.04f);
+        AdB = FLinearColor(0.12f, 0.28f, 0.38f);
+    }
+
     // Court slab and perimeter walls.
     AddBox(FVector(0, 0, -35), FVector(HalfLength, HalfWidth, 35), Floor, true);
     AddBox(FVector(0, HalfWidth, WallHeight / 2), FVector(HalfLength, 35, WallHeight / 2), Wall, true);
@@ -133,28 +155,6 @@ void AStreetPitch::BuildVenue()
             AddBox(FVector(0, TierY, TierZ), FVector(HalfLength * 0.88f, 48.f, 32.f), Seat, true);
             AddBox(FVector(0, TierY - Side * 42.f, TierZ + 38.f), FVector(HalfLength * 0.88f, 8.f, 5.f), Metal, false);
         }
-    }
-
-    // Six selectable event-venue palettes, including the supplied Riga photo layout.
-    if (Venue == EStreetVenue::RigaArena)
-    {
-        Floor = FLinearColor(0.105f, 0.115f, 0.12f);
-        Wall = FLinearColor(0.035f, 0.045f, 0.055f);
-        Metal = FLinearColor(0.28f, 0.31f, 0.34f);
-        Mark = FLinearColor(0.92f, 0.92f, 0.88f);
-        Seat = FLinearColor(0.10f, 0.13f, 0.16f);
-        AdA = FLinearColor(0.78f, 0.10f, 0.08f);
-        AdB = FLinearColor(0.06f, 0.36f, 0.72f);
-    }
-    else if (Venue == EStreetVenue::WarehouseNight)
-    {
-        Floor = FLinearColor(0.12f, 0.13f, 0.14f);
-        Wall = FLinearColor(0.08f, 0.09f, 0.10f);
-        Metal = FLinearColor(0.24f, 0.25f, 0.26f);
-        Mark = FLinearColor(0.90f, 0.78f, 0.42f);
-        Seat = FLinearColor(0.12f, 0.13f, 0.14f);
-        AdA = FLinearColor(0.80f, 0.28f, 0.04f);
-        AdB = FLinearColor(0.12f, 0.28f, 0.38f);
     }
 
     // Photo-inspired crowd terraces, pitch-side ad boards and event flag placeholders.
