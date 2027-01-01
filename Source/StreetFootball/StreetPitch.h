@@ -19,7 +19,7 @@ class STREETFOOTBALL_API AStreetPitch : public AActor
     GENERATED_BODY()
 public:
     AStreetPitch();
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Venue") EStreetVenue Venue = EStreetVenue::IronYard;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Venue") EStreetVenue Venue = EStreetVenue::RigaArena;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Venue") float HalfLength = 2000.f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Venue") float HalfWidth = 1300.f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Venue") float WallHeight = 420.f;
