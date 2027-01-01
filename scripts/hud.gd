@@ -87,11 +87,13 @@ func _paint() -> void:
 	var size := draw_node.size
 	var cx := size.x * 0.5
 	# scoreboard
-	_slant(cx - 235, 18, 150, 46, Color(0.72, 0.05, 0.07, 0.95))
+	var home_kit: Dictionary = G.TEAM_KITS[G.home_kit]
+	var away_kit: Dictionary = G.TEAM_KITS[G.away_kit]
+	_slant(cx - 235, 18, 150, 46, home_kit["shirt"])
 	_slant(cx - 80, 18, 150, 46, Color(0.03, 0.04, 0.07, 0.95))
-	_slant(cx + 75, 18, 150, 46, Color(0.86, 0.88, 0.9, 0.95))
-	_text(Vector2(cx - 155, 50), "الصقور", 24, Color.WHITE)
-	_text(Vector2(cx + 155, 50), "الذئاب", 24, Color(0.05, 0.1, 0.25))
+	_slant(cx + 75, 18, 150, 46, away_kit["shirt"])
+	_text(Vector2(cx - 155, 50), home_kit["name"], 21, Color.WHITE)
+	_text(Vector2(cx + 155, 50), away_kit["name"], 21, Color(0.05, 0.1, 0.25))
 	_text(Vector2(cx, 53), "%d  -  %d" % [m.score[0], m.score[1]], 34, Color.WHITE)
 	var clock := "ذهبي" if m.golden else "%d:%02d" % [int(m.time_left) / 60, int(m.time_left) % 60]
 	_slant(cx - 45, 66, 80, 26, Color(0.95, 0.72, 0.1, 0.95))
@@ -132,7 +134,7 @@ func _paint() -> void:
 	var to_map := func(p: Vector3) -> Vector2:
 		return origin + Vector2((p.x / G.HALF_L + 1.0) * rw * 0.5, (p.z / G.HALF_W + 1.0) * rh * 0.5)
 	for p in m.players:
-		var c := Color(0.95, 0.15, 0.15) if p.team == 0 else Color(0.9, 0.92, 1.0)
+		var c: Color = G.TEAM_KITS[G.home_kit]["shirt"] if p.team == 0 else G.TEAM_KITS[G.away_kit]["shirt"]
 		draw_node.draw_circle(to_map.call(p.position), 4.0, c)
 		if p == m.active and not m.demo:
 			draw_node.draw_arc(to_map.call(p.position), 6.5, 0, TAU, 16, Color(1, 0.8, 0.1), 2.0)
