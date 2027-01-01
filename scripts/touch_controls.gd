@@ -147,7 +147,7 @@ func _draw() -> void:
 	draw_circle(Vector2(42, 42), 23, Color(0.02, 0.04, 0.08, 0.72))
 	draw_string(G.font, Vector2(29, 49), "⚙", HORIZONTAL_ALIGNMENT_LEFT, 30, 20, Color.WHITE)
 	for key in ACTIONS:
-		if key == "shoot" and not _has_ball():
+		if key == "shoot" and not _has_ball() and not _edit_mode:
 			continue
 		var c := _center(key)
 		var r: float = _sizes[key]
