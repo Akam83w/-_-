@@ -118,7 +118,13 @@ func step(delta: float, has_ball: bool) -> void:
 		"tackle":
 			vel = vel.move_toward(Vector3.ZERO, 11.0 * delta)
 		"slide":
-			vel = vel.move_toward(Vector3.ZERO, 8.0 * delta)
+			# Preserve the initial burst, then let turf friction slow the player naturally.
+			var slide_drag := 2.8 if state_t < 0.30 else (6.5 if state_t < 0.72 else 13.0)
+			vel = vel.move_toward(Vector3.ZERO, slide_drag * delta)
+			if want.length() > 0.2 and state_t < 0.24:
+				var steer := want.normalized() * 0.8
+				vel.x = lerpf(vel.x, maxf(0.0, vel.length()) * steer.x + vel.x * 0.25, 0.35 * delta)
+				vel.z = lerpf(vel.z, maxf(0.0, vel.length()) * steer.z + vel.z * 0.25, 0.35 * delta)
 		"stumble", "charge", "celebrate":
 			vel = vel.move_toward(Vector3.ZERO, 12.0 * delta)
 		"dive":
