@@ -534,10 +534,18 @@ func do_surge(p: Footballer) -> void:
 	# Hold the ball at the striking point during the acrobatic wind-up.
 	ball.frozen = true
 	var forward := p.fwd()
-	ball.position = p.position + forward * 0.78
-	ball.position.y = 1.9 if finisher == "header" else 1.48
+	ball.position = p.position + forward * (0.42 if finisher == "self_lift_bicycle" else 0.78)
+	ball.position.y = 0.48 if finisher == "self_lift_bicycle" else (1.9 if finisher == "header" else 1.48)
 	Engine.time_scale = 0.42
-	await get_tree().create_timer(0.48, false, true).timeout
+	if finisher == "self_lift_bicycle":
+		await get_tree().create_timer(0.20, false, true).timeout
+		if not is_inside_tree() or not is_instance_valid(p) or owner_p != p:
+			Engine.time_scale = 1.0
+			ball.frozen = false
+			return
+		ball.position = p.position + forward * 0.78
+		ball.position.y = 1.48
+	await get_tree().create_timer(0.28, false, true).timeout
 	Engine.time_scale = 1.0
 	if not is_inside_tree() or not is_instance_valid(p) or owner_p != p:
 		ball.frozen = false
