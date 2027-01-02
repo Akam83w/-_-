@@ -249,19 +249,56 @@ func animate(delta: float, speed: float, state: String, st: float, extra: Dictio
 			var power: float = clampf(extra.get("power", 0.6), 0.0, 1.0)
 			var dur: float = maxf(0.01, extra.get("dur", 0.4))
 			var k := clampf(st / dur, 0.0, 1.0)
-			var leg := "L" if _kick_left else "R"
-			var support := "R" if _kick_left else "L"
-			# Approach/plant, backswing, whip-like downswing, impact and follow-through.
-			var backswing := smoothstep(0.08, 0.34, k) * (1.0 - smoothstep(0.43, 0.58, k))
-			var strike := smoothstep(0.38, 0.76, k) * (1.0 - smoothstep(0.78, 1.0, k))
-			var follow := smoothstep(0.68, 1.0, k)
-			var kick_hip := lerpf(-0.12, -1.0 - power * 0.28, backswing) + strike * (1.55 + power * 0.45)
-			var kick_knee := lerpf(0.32, 1.75, backswing) * (1.0 - strike) + 0.18 * strike + 0.42 * follow
-			_leg(leg, kick_hip, kick_knee, 0.04, -0.28 * strike, -0.2 * strike)
-			_leg(support, 0.18 + 0.12 * backswing, 0.32 + 0.42 * strike, 0.06)
-			_torso(0.12 + 0.38 * strike, lerpf(0.18, -0.48, strike), 0.10 * strike)
-			_arm("L", lerpf(0.25, -0.55, strike), 1.0, 0.35)
-			_arm("R", lerpf(-0.2, 0.78, strike), 0.95, 0.42)
+			var finisher_kind: String = extra.get("finisher_kind", "")
+			if finisher_kind != "":
+				match finisher_kind:
+					"bicycle", "self_lift_bicycle":
+						var bicycle_hit := smoothstep(0.48, 0.78, k)
+						var bicycle_scissor := sin(k * PI * 1.65)
+						_leg("R", -0.9 + 2.0 * bicycle_hit + 0.72 * bicycle_scissor, 0.72 + 0.8 * (1.0 - bicycle_hit), 0.12, -0.18)
+						_leg("L", 0.9 - 1.55 * bicycle_hit - 0.58 * bicycle_scissor, 0.48 + 0.6 * bicycle_hit, -0.12, 0.18)
+						_torso(-0.82 + 0.24 * bicycle_hit, 0.0, 0.12 * bicycle_scissor)
+						_arm("L", 0.35, 1.25, 0.5)
+						_arm("R", -0.35, 1.25, 0.5)
+					"double_bicycle":
+						var double_phase := sin(k * TAU * 1.35)
+						var double_hit := smoothstep(0.62, 0.86, k)
+						_leg("R", -0.7 + 1.65 * maxf(0.0, double_phase) + 1.1 * double_hit, 0.72, 0.12)
+						_leg("L", -0.55 + 1.65 * maxf(0.0, -double_phase) + 0.9 * double_hit, 0.8, -0.12)
+						_torso(-0.72, 0.0, 0.16 * double_phase)
+						_arm("L", 0.3, 1.25, 0.5)
+						_arm("R", -0.3, 1.25, 0.5)
+					"volley":
+						var volley_load := smoothstep(0.12, 0.38, k)
+						var volley_hit := smoothstep(0.48, 0.72, k)
+						_leg("R", lerpf(-0.95, 1.9, volley_hit), lerpf(1.6, 0.18, volley_hit), 0.08)
+						_leg("L", 0.38 + 0.35 * volley_load, 0.58, -0.08)
+						_torso(0.18 + 0.22 * volley_load, -0.08)
+						_arm("L", 0.35, 1.05, 0.5)
+						_arm("R", -0.25, 0.95, 0.5)
+					"header":
+						var header_hit := smoothstep(0.48, 0.76, k)
+						_torso(-0.28 + 0.92 * header_hit, 0.0, 0.0)
+						_arm("L", 0.25, 1.2, 0.45)
+						_arm("R", -0.25, 1.2, 0.45)
+						_leg("L", 0.2 + 0.25 * header_hit, 0.48, 0.08)
+						_leg("R", -0.18, 0.58, -0.08)
+					"self_lift_bicycle":
+						pass
+			else:
+				var leg := "L" if _kick_left else "R"
+				var support := "R" if _kick_left else "L"
+				# Approach/plant, backswing, whip-like downswing, impact and follow-through.
+				var backswing := smoothstep(0.08, 0.34, k) * (1.0 - smoothstep(0.43, 0.58, k))
+				var strike := smoothstep(0.38, 0.76, k) * (1.0 - smoothstep(0.78, 1.0, k))
+				var follow := smoothstep(0.68, 1.0, k)
+				var kick_hip := lerpf(-0.12, -1.0 - power * 0.28, backswing) + strike * (1.55 + power * 0.45)
+				var kick_knee := lerpf(0.32, 1.75, backswing) * (1.0 - strike) + 0.18 * strike + 0.42 * follow
+				_leg(leg, kick_hip, kick_knee, 0.04, -0.28 * strike, -0.2 * strike)
+				_leg(support, 0.18 + 0.12 * backswing, 0.32 + 0.42 * strike, 0.06)
+				_torso(0.12 + 0.38 * strike, lerpf(0.18, -0.48, strike), 0.10 * strike)
+				_arm("L", lerpf(0.25, -0.55, strike), 1.0, 0.35)
+				_arm("R", lerpf(-0.2, 0.78, strike), 0.95, 0.42)
 		"skill":
 			blend = 24.0
 			var kind: String = extra.get("kind", "stepover")
