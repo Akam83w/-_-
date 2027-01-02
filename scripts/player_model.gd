@@ -252,7 +252,7 @@ func animate(delta: float, speed: float, state: String, st: float, extra: Dictio
 			var finisher_kind: String = extra.get("finisher_kind", "")
 			if finisher_kind != "":
 				match finisher_kind:
-					"bicycle", "self_lift_bicycle":
+					"bicycle":
 						var bicycle_hit := smoothstep(0.48, 0.78, k)
 						var bicycle_scissor := sin(k * PI * 1.65)
 						_leg("R", -0.9 + 2.0 * bicycle_hit + 0.72 * bicycle_scissor, 0.72 + 0.8 * (1.0 - bicycle_hit), 0.12, -0.18)
@@ -284,7 +284,15 @@ func animate(delta: float, speed: float, state: String, st: float, extra: Dictio
 						_leg("L", 0.2 + 0.25 * header_hit, 0.48, 0.08)
 						_leg("R", -0.18, 0.58, -0.08)
 					"self_lift_bicycle":
-						pass
+						var lift_phase := smoothstep(0.0, 0.28, k)
+						var aerial_phase := smoothstep(0.24, 0.42, k)
+						var bicycle_hit := smoothstep(0.62, 0.84, k)
+						var scissor := sin(maxf(0.0, k - 0.28) * PI * 2.1)
+						_leg("R", lerpf(-0.15, -1.25, lift_phase) * (1.0 - aerial_phase) + (1.0 - 1.5 * bicycle_hit) * aerial_phase, 0.45 + 1.15 * lift_phase * (1.0 - aerial_phase) + 0.35 * aerial_phase, 0.08, -0.12)
+						_leg("L", 0.12 + 0.72 * aerial_phase - 0.8 * bicycle_hit - 0.35 * scissor, 0.5 + 0.6 * aerial_phase, -0.08, 0.12)
+						_torso(0.18 - 0.88 * aerial_phase + 0.18 * bicycle_hit, 0.0, 0.12 * scissor)
+						_arm("L", 0.25, 1.2, 0.5)
+						_arm("R", -0.25, 1.2, 0.5)
 			else:
 				var leg := "L" if _kick_left else "R"
 				var support := "R" if _kick_left else "L"
