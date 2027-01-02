@@ -239,9 +239,14 @@ func show_teams() -> void:
 	_clear_ui()
 	if world == null:
 		_backdrop()
-	_show_players(picked if picked.size() == 5 else [0, 5, 2, 3, 4])
-	var panel := _panel("اختيار طاقم الشوارع")
-	_lbl(panel, "اختر فريقك والخصم قبل تحديد التشكيلة", 18, Color(0.72, 0.82, 0.94)).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# Team choice controls kits only. The five-player lineups are selected automatically.
+	if G.team_home.size() != 5:
+		G.team_home = [0, 1, 2, 3, 4]
+	picked = G.team_home.duplicate()
+	_show_players(G.team_home, 0, true)
+	_show_players(G.away_team(G.team_home), 1, false)
+	var panel := _panel("اختيار فرق الشوارع")
+	_lbl(panel, "اختر لون فريقك والفريق المنافس. التشكيلة تُجهّز تلقائياً.", 18, Color(0.72, 0.82, 0.94)).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 28)
 	panel.add_child(columns)
@@ -269,7 +274,8 @@ func show_teams() -> void:
 			for j in away_buttons.size():
 				away_buttons[j].disabled = j == G.home_kit
 				away_buttons[j].button_pressed = j == G.away_kit
-			_show_players(picked if picked.size() == 5 else [0, 5, 2, 3, 4]))
+			_show_players(G.team_home, 0, true)
+			_show_players(G.away_team(G.team_home), 1, false))
 		home_col.add_child(b)
 	var away_col := VBoxContainer.new()
 	away_col.custom_minimum_size.x = 340
@@ -288,90 +294,20 @@ func show_teams() -> void:
 		b.text = "%s   /   %s" % [kit["name"], kit["district"]]
 		b.add_theme_color_override("font_color", kit["shirt"])
 		b.disabled = kit_index == G.home_kit
-		b.pressed.connect(func() -> void: G.away_kit = kit_index)
+		b.pressed.connect(func() -> void:
+			G.away_kit = kit_index
+			_show_players(G.team_home, 0, true)
+			_show_players(G.away_team(G.team_home), 1, false))
 		away_buttons.append(b)
 		away_col.add_child(b)
-	var note := _lbl(panel, "كل طاقم له ألوانه وهويته. بعد الاختيار تحدد خمسة لاعبين من القائمة.", 16, Color(0.72, 0.80, 0.91))
-	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_btn(panel, "التالي: اختيار اللاعبين", show_squad, 340).grab_focus()
+	_btn(panel, "التالي: اختيار الساحة  →", show_venue, 340).grab_focus()
 	_btn(panel, "رجوع للقائمة", show_menu, 340)
-
-
-func _player_overall(info: Dictionary) -> int:
-	if info["gk"] >= 80:
-		return int(round((info["gk"] * 0.45 + info["def"] * 0.2 + info["pas"] * 0.15 + info["spd"] * 0.2)))
-	return int(round((info["spd"] + info["drb"] + info["sht"] + info["pas"] + info["def"]) / 5.0))
-
-
-func _player_role(info: Dictionary) -> String:
-	if info["gk"] >= 80:
-		return "حارس مرمى"
-	if info["def"] >= 85:
-		return "مدافع"
-	if info["sht"] >= 88:
-		return "مهاجم هدّاف"
-	if info["pas"] >= 90:
-		return "صانع لعب"
-	if info["spd"] >= 90:
-		return "جناح سريع"
-	if info["drb"] >= 90:
-		return "مراوغ"
-	return "لاعب متكامل"
-
-
-func show_squad() -> void:
-	screen = "squad"
-	_clear_ui()
-	if world == null:
-		_backdrop()
-	var c := _column(640, 24)
-	_lbl(c, "اختر خمسة لاعبين", 32, Color(1.0, 0.76, 0.12))
-	var count := _lbl(c, "", 18, Color(0.8, 0.88, 1.0))
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 8)
-	c.add_child(grid)
-	var nav := HBoxContainer.new()
-	nav.alignment = BoxContainer.ALIGNMENT_END
-	nav.add_theme_constant_override("separation", 12)
-	c.add_child(nav)
-	_btn(nav, "رجوع", show_teams, 200)
-	var next := _btn(nav, "التالي: الملعب", show_venue, 300)
-	var update := func() -> void:
-		count.text = "التشكيلة %d / 5     |     اختر لاعبين بمراكز ومهارات مختلفة" % picked.size()
-		next.disabled = picked.size() != 5
-		_show_players(picked)
-	for i in G.ROSTER.size():
-		var r: Dictionary = G.ROSTER[i]
-		var b := Button.new()
-		b.toggle_mode = true
-		b.button_pressed = picked.has(i)
-		b.custom_minimum_size = Vector2(315, 88)
-		b.add_theme_font_size_override("font_size", 16)
-		var role := _player_role(r)
-		var overall := _player_overall(r)
-		b.text = "%s  «%s»     %d OVR\n%s\nسرعة %d  مراوغة %d  تسديد %d  تمرير %d  دفاع %d" % [r["name"], r["nick"], overall, role, r["spd"], r["drb"], r["sht"], r["pas"], r["def"]]
-		if picked.has(i):
-			b.add_theme_color_override("font_color", G.TEAM_KITS[G.home_kit]["shirt"])
-		else:
-			b.add_theme_color_override("font_color", Color(0.88, 0.91, 0.96))
-		b.toggled.connect(func(on: bool) -> void:
-			if on:
-				if picked.size() >= 5:
-					b.set_pressed_no_signal(false)
-					return
-				picked.append(i)
-			else:
-				picked.erase(i)
-			update.call())
-		grid.add_child(b)
-	update.call()
 
 
 func show_venue() -> void:
 	screen = "venue"
-	G.team_home = picked.duplicate()
+	G.team_home = [0, 1, 2, 3, 4]
+	picked = G.team_home.duplicate()
 	_clear_ui()
 	var c := _column(520, 70)
 	_lbl(c, "اختر الملعب", 34, Color(1.0, 0.76, 0.12))
@@ -391,7 +327,7 @@ func show_venue() -> void:
 	var start := _btn(c, "معاينة المواجهة  →", show_match_intro, 520)
 	start.add_theme_font_size_override("font_size", 27)
 	start.grab_focus()
-	_btn(c, "رجوع", show_squad, 520)
+	_btn(c, "رجوع", show_teams, 520)
 
 
 func show_match_intro() -> void:
