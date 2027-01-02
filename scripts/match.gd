@@ -16,6 +16,9 @@ var last_touch: Footballer = null
 var active: Footballer = null
 var score := [0, 0]
 var meter := [0.0, 0.0]
+var respect := [0, 0]       # arcade style points earned by humiliating skill moves
+var camera_shake := 0.0
+var camera_shake_strength := 0.0
 var time_left := 180.0
 var golden := false
 var over := false
@@ -570,7 +573,7 @@ func do_skill(p: Footballer, kind: String) -> void:
 		side = -side
 	p.set_state("skill", dur, {"kind": kind, "side": side, "speed": maxf(p.vel.length(), 2.5)})
 	p.cooldown = 0.0
-	skill_note = {"p": p, "kind": kind, "contested": contested, "near": near}
+	skill_note = {"p": p, "kind": kind, "contested": contested, "near": near, "start_pos": p.position, "start_forward": p.fwd(), "near_start": near.position}
 	stats["skills"][p.team] += 1
 
 
@@ -666,18 +669,46 @@ func _resolve_skill() -> void:
 	var move_name: String = move_names.get(skill_note["kind"], "مهارة")
 	var text := move_name
 	var near: Footballer = skill_note["near"]
-	if skill_note["contested"]:
+	var contested: bool = skill_note["contested"]
+	var panna := false
+	if contested:
 		gain = 11.0
 		text = "راوغه بـ " + move_name
-		if (near.position - p.position).dot(p.fwd()) < 0.0:
-			gain = 17.0
-			text = "تجاوز رهيب بـ " + move_name
-	if last_skill[p.team] == skill_note["kind"]:
+		if is_instance_valid(near):
+			var start_forward: Vector3 = skill_note["start_forward"]
+			var defender_was_ahead := (skill_note["near_start"] - skill_note["start_pos"]).dot(start_forward) > 0.25
+			var defender_is_behind := (near.position - p.position).dot(start_forward) < -0.10
+			var lateral_gap := (near.position - p.position) - start_forward * (near.position - p.position).dot(start_forward)
+			panna = skill_note["kind"] == "nutmeg" and defender_was_ahead and defender_is_behind and lateral_gap.length() < 1.55
+			if panna:
+				gain = 30.0
+				text = "كاو! مرّرها بين قدميه!"
+				near.set_state("stumble", 0.82)
+				near.vel = -start_forward * 2.8 + Vector3(0.0, 0.0, 0.0)
+				respect[p.team] += 100
+				camera_shake = 0.34
+				camera_shake_strength = 0.22
+				G.play("panna", 0.0)
+				if p.team == 0 and not demo:
+					hud.banner("كاااو! إذلال في الشارع!", Color(1.0, 0.72, 0.12), 1.15)
+					hud.impact(Color(1.0, 0.68, 0.08), 0.28)
+			else:
+				var beaten := (near.position - p.position).dot(p.fwd()) < 0.0
+				if beaten:
+					gain = 17.0
+					text = "تجاوز رهيب بـ " + move_name
+				respect[p.team] += 18
+				camera_shake = 0.16
+				camera_shake_strength = 0.075
+				G.play("flair", -7.0)
+				if p.team == 0 and not demo:
+					hud.impact(Color(0.2, 0.88, 1.0), 0.13)
+	if last_skill[p.team] == skill_note["kind"] and not panna:
 		gain *= 0.5
 	last_skill[p.team] = skill_note["kind"]
 	_add_meter(p.team, gain * (0.7 + p.info["drb"] * 0.004))
 	if p.team == 0 and not demo:
-		hud.popup(text + "  +%d" % int(gain))
+		hud.popup(text + "  +" + str(gain) + ("  |  احترام +100" if panna else ""))
 	skill_note = {}
 
 
@@ -1123,10 +1154,14 @@ func _camera(delta: float) -> void:
 		look = owner_p.position + f * 3.0 + Vector3(0, 0.9, 0)
 		fov = 48.0
 	var w := 1.0 - exp(-(9.0 if charging else 4.5) * delta / maxf(Engine.time_scale, 0.1))
+	camera_shake = maxf(0.0, camera_shake - delta)
+	var shake_fade := camera_shake / 0.34 if camera_shake > 0.0 else 0.0
+	var shake := sin(Time.get_ticks_msec() * 0.083) * camera_shake_strength * shake_fade
+	pos += Vector3(shake, absf(shake) * 0.48, -shake * 0.32)
 	camera.position = camera.position.lerp(pos, w)
 	var current := camera.position - camera.global_basis.z * camera.position.distance_to(look)
 	camera.look_at(current.lerp(look, minf(1.0, w * 1.8)))
-	camera.fov = lerpf(camera.fov, fov, w)
+	camera.fov = lerpf(camera.fov, fov + absf(shake) * 9.0, w)
 
 
 func _update_hud(_delta: float) -> void:
