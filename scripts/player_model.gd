@@ -62,8 +62,8 @@ func setup(info: Dictionary, shirt: Color, shorts: Color, trim: Color, number: i
 			m.albedo_color = colours.get(key, Color.WHITE)
 			m.vertex_color_use_as_albedo = true
 			m.vertex_color_is_srgb = true
-			m.roughness = {"skin": 0.54, "jersey": 0.72, "shorts": 0.78, "boots": 0.28, "hair": 0.68, "eyes": 0.12}.get(key, 0.82)
-			m.metallic_specular = 0.32 if key == "skin" else 0.48
+			m.roughness = {"skin": 0.66, "jersey": 0.76, "shorts": 0.8, "boots": 0.36, "hair": 0.82, "eyes": 0.2}.get(key, 0.82)
+			m.metallic_specular = 0.2 if key == "skin" else 0.48
 			if key == "jersey" or key == "skin":
 				m.rim_enabled = true
 				m.rim = 0.35

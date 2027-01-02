@@ -158,3 +158,10 @@ func _paint() -> void:
 	if _impact_t > 0.0:
 		var flash_alpha := _impact_strength * clampf(_impact_t / 0.20, 0.0, 1.0)
 		draw_node.draw_rect(Rect2(Vector2.ZERO, size), Color(_impact_colour.r, _impact_colour.g, _impact_colour.b, flash_alpha))
+	if m.cinematic_t > 0.0:
+		var amount := clampf(m.cinematic_t / 0.8, 0.0, 1.0)
+		var bar_h := 18.0 * amount
+		draw_node.draw_rect(Rect2(0, 0, size.x, bar_h), Color(0.01, 0.015, 0.025, 0.82))
+		draw_node.draw_rect(Rect2(0, size.y - bar_h, size.x, bar_h), Color(0.01, 0.015, 0.025, 0.82))
+		if m.super_ball >= 0:
+			_text(Vector2(cx, bar_h + 92.0), "ضربة الشارع القاضية", 20, Color(1.0, 0.72, 0.16, amount), 360)

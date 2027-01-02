@@ -37,6 +37,7 @@ var last_skill := ["", ""]
 var pass_target: Footballer = null
 var super_ball := -1          # team that owns the flying super shot
 var keeper_hold := 0.0
+var cinematic_t := 0.0
 var stats := {"shots": [0, 0], "passes": [0, 0], "tackles": [0, 0], "skills": [0, 0], "saves": [0, 0], "surges": [0, 0], "lobs": [0, 0], "through": [0, 0], "headers": [0, 0], "completed": [0, 0]}
 var rng := RandomNumberGenerator.new()
 
@@ -133,6 +134,7 @@ func _kickoff(team: int) -> void:
 
 # ------------------------------------------------------------------ main loop
 func _physics_process(delta: float) -> void:
+	cinematic_t = maxf(0.0, cinematic_t - delta)
 	if over:
 		for p in players:
 			p.step(delta, false)
@@ -378,6 +380,50 @@ func _release(p: Footballer, v: Vector3, cool := 0.35) -> void:
 	G.play("kick", linear_to_db(clampf(v.length() / 22.0, 0.25, 1.0)))
 
 
+func _impact(pos: Vector3, colour: Color, strength: float, particles := 20) -> void:
+	camera_shake = maxf(camera_shake, minf(0.34, 0.18 + strength * 0.16))
+	camera_shake_strength = maxf(camera_shake_strength, strength * 0.24)
+	if not demo and hud:
+		hud.impact(colour, minf(0.35, strength * 0.32))
+		if OS.has_feature("android") or OS.has_feature("ios"):
+			Input.vibrate_handheld(int(70.0 + strength * 150.0))
+	if particles <= 0:
+		return
+	var burst := CPUParticles3D.new()
+	burst.one_shot = true
+	burst.explosiveness = 1.0
+	burst.amount = particles
+	burst.lifetime = 0.65
+	burst.local_coords = false
+	burst.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	burst.emission_sphere_radius = 0.28
+	burst.direction = Vector3(0, 1, 0)
+	burst.spread = 165.0
+	burst.initial_velocity_min = 2.2
+	burst.initial_velocity_max = 7.0 + strength * 2.0
+	burst.gravity = Vector3(0, -5.5, 0)
+	burst.scale_amount_min = 0.035
+	burst.scale_amount_max = 0.12 + strength * 0.025
+	burst.color = colour
+	var particle_mesh := SphereMesh.new()
+	particle_mesh.radius = 0.08
+	particle_mesh.height = 0.16
+	particle_mesh.radial_segments = 6
+	particle_mesh.rings = 3
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = colour
+	material.emission_enabled = true
+	material.emission = colour
+	material.emission_energy_multiplier = 1.8
+	particle_mesh.material = material
+	burst.mesh = particle_mesh
+	add_child(burst)
+	burst.global_position = pos
+	burst.finished.connect(burst.queue_free)
+	burst.emitting = true
+
+
 ## kind: ground / lob / through.  power 0..1 is how long the button was held (tap = automatic).
 func do_pass(p: Footballer, dir: Vector3, kind := "ground", power := 0.0) -> void:
 	var first_time := owner_p == p and p.state == "trap"
@@ -508,6 +554,11 @@ func do_shot(p: Footballer, power: float, aim_z: float, is_super := false) -> vo
 		p.state_t = 0.1
 	pass_target = null
 	_release(p, v, 0.6)
+	if is_super:
+		cinematic_t = 1.8
+		_impact(ball.position, Color(1.0, 0.36, 0.04), 1.0, 42)
+	elif power >= 0.72:
+		_impact(ball.position, Color(1.0, 0.78, 0.25), 0.22 + power * 0.24, 14)
 	stats["shots"][p.team] += 1
 
 
@@ -533,6 +584,8 @@ func do_surge(p: Footballer) -> void:
 	p.set_state("kick", duration, {"power": 1.0, "finisher_kind": finisher})
 	hud.banner(finisher_names[finisher], Color(1.0, 0.5, 0.05), 1.5)
 	G.play("surge")
+	cinematic_t = 0.9
+	_impact(p.position + Vector3(0, 0.6, 0), Color(1.0, 0.35, 0.04), 0.72, 36)
 	ball.trail.emitting = true
 	# Hold the ball at the striking point during the acrobatic wind-up.
 	ball.frozen = true
@@ -670,6 +723,7 @@ func _resolve_skill() -> void:
 	var text := move_name
 	var near: Footballer = skill_note["near"]
 	var contested: bool = skill_note["contested"]
+	var beaten := false
 	var panna := false
 	if contested:
 		gain = 11.0
@@ -688,23 +742,20 @@ func _resolve_skill() -> void:
 				near.set_state("stumble", 0.82)
 				near.vel = -start_forward * 2.8 + Vector3(0.0, 0.0, 0.0)
 				respect[p.team] += 100
-				camera_shake = 0.34
-				camera_shake_strength = 0.22
+				_impact(p.position + Vector3(0, 0.8, 0), Color(1.0, 0.68, 0.08), 0.95, 42)
 				G.play("panna", 0.0)
 				if p.team == 0 and not demo:
 					hud.banner("كاااو! إذلال في الشارع!", Color(1.0, 0.72, 0.12), 1.15)
-					hud.impact(Color(1.0, 0.68, 0.08), 0.28)
 			else:
-				var beaten := (near.position - p.position).dot(p.fwd()) < 0.0
+				beaten = (near.position - p.position).dot(p.fwd()) < 0.0
 				if beaten:
 					gain = 17.0
 					text = "تجاوز رهيب بـ " + move_name
+					near.set_state("stumble", 0.58)
+					near.vel = -p.fwd() * 2.2 + Vector3(0, 0, rng.randf_range(-0.8, 0.8))
 				respect[p.team] += 18
-				camera_shake = 0.16
-				camera_shake_strength = 0.075
 				G.play("flair", -7.0)
-				if p.team == 0 and not demo:
-					hud.impact(Color(0.2, 0.88, 1.0), 0.13)
+				_impact(p.position + Vector3(0, 0.7, 0), Color(1.0, 0.72, 0.12) if beaten else Color(0.2, 0.88, 1.0), 0.52 if beaten else 0.18, 28 if beaten else 10)
 	if last_skill[p.team] == skill_note["kind"] and not panna:
 		gain *= 0.5
 	last_skill[p.team] = skill_note["kind"]
@@ -793,6 +844,7 @@ func _resolve_tackles() -> void:
 			var loose_dir := dir if sliding else p.fwd()
 			_release(victim, loose_dir * (6.0 if sliding else 5.0) + Vector3(rng.randf_range(-1.5, 1.5), 1.1, rng.randf_range(-1.5, 1.5)), 0.9)
 			victim.set_state("stumble", 0.78)
+			_impact(victim.position + Vector3(0, 0.7, 0), Color(1.0, 0.34, 0.12), 0.4, 18)
 			skill_note = {}
 			_add_meter(p.team, 5.0)
 		else:
@@ -1003,7 +1055,16 @@ func _ai_with_ball(p: Footballer) -> void:
 	elif dist < 12.0 and absf(p.position.z) < 9.0 and (nd > 1.4 or rng.randf() < 0.4):
 		do_shot(p, rng.randf_range(0.45, 0.85), _best_corner(p))
 	elif nd < 2.6 and rng.randf() < 0.18:
-		do_skill(p, ["stepover", "roulette", "elastico", "rainbow"][rng.randi() % 4])
+		var skill_kinds := ["stepover", "roulette", "elastico", "rainbow"]
+		var skill_weights := PackedFloat32Array([0.15, 0.2, 0.35, 0.3])
+		var roll := rng.randf()
+		var skill_index := 0
+		for i in skill_weights.size():
+			roll -= skill_weights[i]
+			if roll <= 0.0:
+				skill_index = i
+				break
+		do_skill(p, skill_kinds[skill_index])
 	elif (nd < 2.8 and rng.randf() < 0.6) or rng.randf() < 0.1:
 		var roll := rng.randf()
 		var kind := "ground"
@@ -1036,14 +1097,14 @@ func _keeper_ai(p: Footballer, delta: float) -> void:
 			var z := ball.position.z + ball.vel.z * t
 			var y := maxf(0.1, ball.position.y + ball.vel.y * t - 4.9 * t * t)
 			if absf(z) < G.GOAL_HALF + 0.6 and p.think <= 0.0 and not p.extra.get("armed", false):
-				var reaction: float = 0.22 - p.info["gk"] * 0.0016
+				var reaction: float = maxf(0.055, 0.19 - p.info["gk"] * 0.00135)
 				p.think = reaction
 				p.extra = {"armed": true}
 			if p.extra.get("armed", false) and p.think <= 0.0 and absf(z) < G.GOAL_HALF + 0.6:
 				var side := z - p.position.z
 				p.face_towards(p.position + Vector3(out, 0, 0))
 				var local_dir := signf(side) * (1.0 if out > 0 else -1.0) * -1.0
-				var reach := clampf(absf(side) / maxf(t, 0.15), 0.0, 4.0 + p.info["gk"] * 0.035)
+				var reach := clampf(absf(side) / maxf(t, 0.15), 0.0, 4.6 + p.info["gk"] * 0.04)
 				p.set_state("dive", 1.15, {"dir": local_dir, "height": y})
 				p.vel = Vector3(0, 0, signf(side) * reach)
 				return
@@ -1069,11 +1130,11 @@ func _try_save(p: Footballer) -> void:
 	if owner_p != null or p.extra.get("saved", false):
 		return
 	var centre := p.position + Vector3(0, clampf(p.extra.get("height", 1.0), 0.3, 2.0), 0)
-	var reach: float = 0.85 + p.info["gk"] * 0.006
+	var reach: float = 0.95 + p.info["gk"] * 0.0065
 	if ball.position.distance_to(centre) > reach:
 		return
 	p.extra["saved"] = true
-	if super_ball >= 0 and rng.randf() > 0.12:
+	if super_ball >= 0 and rng.randf() > 0.16:
 		p.cooldown = 1.0
 		return
 	var speed := ball.vel.length()
@@ -1082,6 +1143,7 @@ func _try_save(p: Footballer) -> void:
 	super_ball = -1
 	ball.trail.emitting = false
 	last_touch = p
+	_impact(ball.position, Color(0.2, 0.85, 0.55), 0.48, 24)
 	if speed < 13.0 + p.info["gk"] * 0.04:
 		owner_p = p
 		keeper_hold = 1.4
@@ -1102,6 +1164,7 @@ func _on_goal(side: float) -> void:
 	score[team] += 1
 	var scorer := last_touch
 	var own_goal := scorer.team != team
+	_impact(ball.position, Color(1.0, 0.72, 0.12) if team == 0 else Color(0.35, 0.68, 1.0), 0.9, 46)
 	G.play("cheer")
 	G.play("horn", -8.0)
 	var text: String = "هــدف!  " + ("هدف عكسي" if own_goal else scorer.info["name"])
@@ -1155,9 +1218,16 @@ func _camera(delta: float) -> void:
 		pos = owner_p.position - f * 2.6 + Vector3(0, 1.7, 0) + Vector3(f.z, 0, -f.x) * 1.3
 		look = owner_p.position + f * 3.0 + Vector3(0, 0.9, 0)
 		fov = 48.0
+	elif cinematic_t > 0.0 and super_ball >= 0:
+		var attack := attack_dir(super_ball)
+		pos = ball.position - Vector3(attack * 5.5, -3.6, -signf(ball.vel.z + 0.01) * 4.5)
+		look = ball.position + ball.vel * 0.18
+		fov = lerpf(48.0, 39.0, clampf(cinematic_t / 1.8, 0.0, 1.0))
 	var w := 1.0 - exp(-(9.0 if charging else 4.5) * delta / maxf(Engine.time_scale, 0.1))
 	camera_shake = maxf(0.0, camera_shake - delta)
 	var shake_fade := camera_shake / 0.34 if camera_shake > 0.0 else 0.0
+	if camera_shake <= 0.0:
+		camera_shake_strength = 0.0
 	var shake := sin(Time.get_ticks_msec() * 0.083) * camera_shake_strength * shake_fade
 	pos += Vector3(shake, absf(shake) * 0.48, -shake * 0.32)
 	camera.position = camera.position.lerp(pos, w)

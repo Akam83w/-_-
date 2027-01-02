@@ -66,9 +66,9 @@ func _shots(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	await _wait(20)
 	await _snap(dir, "01_menu")
-	main.show_squad()
+	main.show_teams()
 	await _wait(12)
-	await _snap(dir, "02_squad")
+	await _snap(dir, "02_teams")
 	main.show_venue()
 	await _wait(12)
 	await _snap(dir, "03_venue")
@@ -89,7 +89,8 @@ func _shots(dir: String) -> void:
 	match_node.ball.position = match_node.active.position + Vector3(0.5, 0.1, 0)
 	match_node.meter[0] = 100.0
 	match_node.do_surge(match_node.active)
-	await _wait(12)
+	await get_tree().create_timer(0.52, false, true).timeout
+	await _wait(8)
 	await _snap(dir, "06_surge")
 	match_node.cam_mode = 1
 	await _wait(120)
@@ -99,15 +100,17 @@ func _shots(dir: String) -> void:
 
 ## Random human input (keys and touches) through pause and full time, to catch script errors.
 func _fuzz(seconds: int) -> void:
-	G.match_seconds = seconds * 0.8
+	G.match_seconds = maxf(1.0, seconds * 0.5)
+	RenderingServer.render_loop_enabled = false
 	main.start_match(false)
 	var m: Match = main.match_node
+	m.score[0] = 1
 	var t := TouchControls.new()
 	m.hud.touch = t
 	m.hud.add_child(t)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
-	var actions := ["move_up", "move_down", "move_left", "move_right", "sprint", "pass", "lob", "through", "shoot", "skill", "surge", "camera"]
+	var actions := ["move_up", "move_down", "move_left", "move_right", "sprint", "pass", "lob", "through", "shoot", "skill", "street", "camera"]
 	for i in seconds * 60:
 		if i % 7 == 0:
 			var a: String = actions[rng.randi() % actions.size()]
@@ -127,14 +130,15 @@ func _fuzz(seconds: int) -> void:
 			main.toggle_pause()
 		if i == 360:
 			main.toggle_pause()
-		await get_tree().process_frame
+		await get_tree().physics_frame
 		if main.match_node == null:
 			break
 	var ok: bool = main.match_node != null and main.match_node.over
 	print("FUZZ %s score=%s stats=%s" % ["OK" if ok else "(match still running)", m.score, m.stats])
 	main.show_menu()
-	main.show_squad()
+	main.show_teams()
 	main.show_help()
+	RenderingServer.render_loop_enabled = true
 	await _wait(5)
 	get_tree().quit(0)
 

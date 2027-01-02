@@ -112,12 +112,16 @@ func _environment() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = v["lamp"].lerp(Color(0.48, 0.54, 0.72), 0.35)
-	env.ambient_light_energy = 0.55
+	env.ambient_light_energy = 0.62
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 1.05
+	env.glow_enabled = true
+	env.glow_intensity = 0.24
+	env.glow_strength = 0.65
+	env.glow_bloom = 0.08
 	env.fog_enabled = true
 	env.fog_light_color = sm.sky_horizon_color
-	env.fog_density = 0.0045
+	env.fog_density = 0.005
 	env.fog_sky_affect = 0.0
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -195,7 +199,7 @@ func _lights() -> void:
 	add_child(key)
 	var fill := DirectionalLight3D.new()
 	fill.light_color = v["accent"]
-	fill.light_energy = 0.26
+	fill.light_energy = 0.32
 	fill.rotation = Vector3(deg_to_rad(-25), deg_to_rad(140), 0)
 	add_child(fill)
 	var pole := _mat(Color(0.12, 0.13, 0.15), 0.4, 0.7)
@@ -210,8 +214,8 @@ func _lights() -> void:
 			var o := OmniLight3D.new()
 			o.position = base + Vector3(0, 6.5, -sz * 3.0)
 			o.light_color = lamp
-			o.light_energy = 1.4
-			o.omni_range = 17.0
+			o.light_energy = 1.55
+			o.omni_range = 18.0
 			o.omni_attenuation = 1.1
 			add_child(o)
 
