@@ -592,39 +592,77 @@ func _add_meter(team: int, v: float) -> void:
 
 
 func do_tackle(p: Footballer, slide: bool) -> void:
-	if p.tackle_cd > 0.0:
+	if p.tackle_cd > 0.0 or p.is_keeper:
 		return
-	p.tackle_cd = 1.4 if slide else 0.8
 	p.face_towards(ball.position)
-	p.set_state("slide" if slide else "tackle", 0.85 if slide else 0.45, {"done": false})
-	p.vel = p.fwd() * (8.5 if slide else 4.8)
+	var dir := p.fwd()
+	if slide:
+		p.tackle_cd = 1.65
+		p.set_state("slide", 1.05, {
+			"done": false,
+			"slide_dir": dir,
+			"slide_origin": p.position,
+			"slide_contact": false
+		})
+		# A committed, low tackle carries the player's momentum across the turf.
+		p.vel = dir * maxf(8.8, p.vel.length() + 4.0)
+	else:
+		p.tackle_cd = 0.85
+		p.set_state("tackle", 0.48, {"done": false})
+		p.vel = dir * 5.2
+
+
+func _distance_to_segment(point: Vector3, a: Vector3, b: Vector3) -> float:
+	var ab := b - a
+	ab.y = 0.0
+	var ap := point - a
+	ap.y = 0.0
+	var denom := maxf(ab.length_squared(), 0.0001)
+	var t := clampf(ap.dot(ab) / denom, 0.0, 1.0)
+	return Vector2(point.x - (a.x + ab.x * t), point.z - (a.z + ab.z * t)).length()
 
 
 func _resolve_tackles() -> void:
 	for p in players:
 		if (p.state != "tackle" and p.state != "slide") or p.extra.get("done", true):
 			continue
-		var reach := 1.05 if p.state == "slide" else 0.9
-		var foot := p.position + p.fwd() * 0.55
-		if Vector2(ball.position.x - foot.x, ball.position.z - foot.z).length() > reach or ball.position.y > 0.8:
+		var sliding := p.state == "slide"
+		var dir: Vector3 = p.extra.get("slide_dir", p.fwd()) if sliding else p.fwd()
+		var start := p.position - dir * (0.30 if sliding else 0.0)
+		var finish := p.position + dir * (1.30 if sliding else 0.62)
+		# Sliding contact is swept along the extended leg, not a single point.
+		var ball_contact := _distance_to_segment(ball.position, start, finish) < (0.72 if sliding else 0.48)
+		var carrier_contact := owner_p != null and owner_p.team != p.team and _distance_to_segment(owner_p.position, start, finish) < (0.92 if sliding else 0.62)
+		if sliding:
+			# Give the tackle a real approach and recovery phase; contact is live mid-slide.
+			if p.state_t < 0.12 or p.state_t > 0.78:
+				continue
+		elif p.state_t > 0.30:
+			continue
+		if not ball_contact and not carrier_contact:
 			continue
 		p.extra["done"] = true
+		p.extra["slide_contact"] = true
 		if owner_p == null:
-			ball.vel = p.fwd() * 7.0
-			last_touch = p
+			if ball_contact and ball.position.y <= 0.9:
+				ball.vel = dir * (9.0 if sliding else 6.5) + Vector3(0.0, 0.8, 0.0)
+				last_touch = p
 			continue
 		if owner_p.team == p.team or owner_p.is_keeper or owner_p.state == "charge":
 			continue
 		var victim := owner_p
-		var chance: float = 0.5 + (p.info["def"] - victim.info["drb"]) * 0.006
+		var chance: float = 0.50 + (p.info["def"] - victim.info["drb"]) * 0.006
+		if sliding:
+			chance += clampf(p.vel.length() * 0.025, 0.0, 0.20)
 		if p.fwd().dot(victim.fwd()) > 0.6:
-			chance -= 0.2
+			chance -= 0.18
 		if victim.state == "skill":
 			chance = 0.08
-		if rng.randf() < chance:
+		if rng.randf() < clampf(chance, 0.08, 0.88):
 			stats["tackles"][p.team] += 1
-			_release(victim, p.fwd() * 5.0 + Vector3(rng.randf_range(-2, 2), 1.0, rng.randf_range(-2, 2)), 0.9)
-			victim.set_state("stumble", 0.7)
+			var loose_dir := dir if sliding else p.fwd()
+			_release(victim, loose_dir * (6.0 if sliding else 5.0) + Vector3(rng.randf_range(-1.5, 1.5), 1.1, rng.randf_range(-1.5, 1.5)), 0.9)
+			victim.set_state("stumble", 0.78)
 			skill_note = {}
 			_add_meter(p.team, 5.0)
 		else:
