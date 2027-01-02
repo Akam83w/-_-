@@ -313,15 +313,26 @@ func animate(delta: float, speed: float, state: String, st: float, extra: Dictio
 			_arm("L", 0.4, 0.8, 0.4)
 			_arm("R", -0.6, 0.6, 0.4)
 		"slide":
-			blend = 18.0
+			blend = 24.0
 			grounded = false
-			body_rot.x = -1.15
-			hip_offset.y = -0.72
-			_leg("R", 0.45, 0.1, 0.05)
-			_leg("L", -0.1, 1.9, 0.5)
-			_torso(0.5)
-			_arm("L", -0.9, 0.7, 0.2)
-			_arm("R", 0.3, 0.9, 0.5)
+			var dur: float = maxf(0.01, extra.get("dur", 1.0))
+			var k := clampf(st / dur, 0.0, 1.0)
+			# Drop the hips first, extend the tackling leg through contact,
+			# then draw the legs back and brace to get up.
+			var extend := smoothstep(0.08, 0.32, k) * (1.0 - smoothstep(0.68, 0.94, k))
+			var recover := smoothstep(0.72, 1.0, k)
+			body_rot.x = lerpf(-0.72, -1.18, extend) * (1.0 - recover * 0.72)
+			body_rot.z = sin(k * PI) * 0.16
+			hip_offset.y = lerpf(-0.38, -0.78, extend) * (1.0 - recover * 0.65)
+			_leg("R", lerpf(0.25, 1.18, extend), lerpf(0.72, 0.08, extend), 0.04, -0.22 * extend)
+			_leg("L", lerpf(-0.12, -0.38, extend), lerpf(1.05, 1.72, extend), 0.42 * extend)
+			_torso(lerpf(0.25, 0.62, extend), -0.12, 0.08 * sin(k * PI))
+			_arm("L", lerpf(0.15, -0.85, extend), 0.95, 0.28)
+			_arm("R", lerpf(-0.10, 0.55, extend), 1.05, 0.42)
+			if recover > 0.0:
+				_torso(lerpf(0.62, 0.18, recover))
+				_arm("L", lerpf(-0.85, 0.1, recover), 0.7, 0.4)
+				_arm("R", lerpf(0.55, -0.1, recover), 0.7, 0.4)
 		"stumble":
 			var k2 := sin(clampf(st / 0.8, 0.0, 1.0) * PI)
 			_torso(0.75 * k2, 0.3 * k2, 0.3 * k2)
