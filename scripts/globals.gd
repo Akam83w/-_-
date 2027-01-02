@@ -79,7 +79,7 @@ func _setup_input() -> void:
 		"through": [[KEY_O], [JOY_BUTTON_Y], []],
 		"shoot": [[KEY_K], [JOY_BUTTON_X], []],
 		"skill": [[KEY_L, KEY_SPACE], [JOY_BUTTON_B], []],
-		"surge": [[KEY_U], [], [JOY_AXIS_TRIGGER_RIGHT, 1.0]],
+		"street": [[KEY_H], [], []],
 		"camera": [[KEY_C], [JOY_BUTTON_BACK], []],
 		"pause": [[KEY_ESCAPE, KEY_P], [JOY_BUTTON_START], []],
 	}
