@@ -21,6 +21,7 @@ var think := 0.0
 var model: PlayerModel
 var ring: MeshInstance3D
 var _anim_prev_vel := Vector3.ZERO
+var carrying_ball := false
 
 
 func setup(data: Dictionary, team_id: int, keeper: bool, number: int) -> void:
@@ -165,4 +166,5 @@ func animate(delta: float) -> void:
 		data["move_dir"] = Vector2(local.x, local.z).normalized()
 	data["local_accel"] = Vector2(local_accel.x, local_accel.z)
 	data["turn_rate"] = turn / maxf(delta, 0.0001)
+	data["has_ball"] = carrying_ball
 	model.animate(delta, vel.length(), anim, state_t, data)
