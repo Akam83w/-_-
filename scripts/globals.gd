@@ -156,6 +156,12 @@ func _build_sounds() -> void:
 		return (signf(sin(TAU * 220.0 * t)) + signf(sin(TAU * 277.0 * t))) * 0.16 * minf(1.0, (0.9 - t) * 6.0))
 	_sounds["surge"] = _make(1.2, func(t: float, r: RandomNumberGenerator, _l: Array) -> float:
 		return (sin(TAU * (80.0 + 500.0 * t * t) * t) * 0.35 + r.randf_range(-0.2, 0.2) * t) * minf(1.0, (1.2 - t) * 4.0))
+	_sounds["flair"] = _make(0.34, func(t: float, r: RandomNumberGenerator, _l: Array) -> float:
+		return (sin(TAU * (520.0 - 260.0 * t) * t) * 0.28 + r.randf_range(-0.22, 0.22) * exp(-t * 14.0)) * exp(-t * 8.0))
+	_sounds["panna"] = _make(0.82, func(t: float, r: RandomNumberGenerator, _l: Array) -> float:
+		var hit := sin(TAU * 92.0 * t) * exp(-t * 10.0) * 0.42
+		var crowd := (sin(TAU * 660.0 * t) + sin(TAU * 880.0 * t)) * exp(-t * 4.0) * 0.12
+		return hit + crowd + r.randf_range(-0.12, 0.12) * exp(-t * 18.0))
 	_sounds["cheer"] = _make(2.5, func(t: float, r: RandomNumberGenerator, l: Array) -> float:
 		l[0] += (r.randf_range(-1.0, 1.0) - l[0]) * 0.25
 		return l[0] * minf(t * 5.0, 1.0) * minf(1.0, (2.5 - t)) * 0.9)
