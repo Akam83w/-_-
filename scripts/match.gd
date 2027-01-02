@@ -511,20 +511,44 @@ func do_shot(p: Footballer, power: float, aim_z: float, is_super := false) -> vo
 func do_surge(p: Footballer) -> void:
 	meter[p.team] = 0.0
 	stats["surges"][p.team] += 1
-	p.set_state("charge", 0.0)
 	skill_note = {}
-	hud.banner("انفجار الشارع!", Color(1.0, 0.5, 0.05), 1.4)
+	var finishers := ["bicycle", "double_bicycle", "self_lift_bicycle", "volley", "header"]
+	var finisher: String = finishers[rng.randi_range(0, finishers.size() - 1)]
+	# Use a header naturally when the incoming ball is already high; otherwise the
+	# player sets the ball up for an aerial finishing animation.
+	if ball.position.y > 1.55 and rng.randf() < 0.65:
+		finisher = "header"
+	var finisher_names := {
+		"bicycle": "مقصية خلفية!",
+		"double_bicycle": "مقصية مزدوجة!",
+		"self_lift_bicycle": "يرفعها لنفسه — مقصية!",
+		"volley": "ضربة طائرة!",
+		"header": "ضربة رأسية قاضية!"
+	}
+	var duration := 1.22 if finisher == "double_bicycle" else 1.08
+	p.face_towards(target_goal(p.team))
+	p.set_state("kick", duration, {"power": 1.0, "finisher_kind": finisher})
+	hud.banner(finisher_names[finisher], Color(1.0, 0.5, 0.05), 1.5)
 	G.play("surge")
 	ball.trail.emitting = true
-	Engine.time_scale = 0.35
-	await get_tree().create_timer(0.9, false, true).timeout
+	# Hold the ball at the striking point during the acrobatic wind-up.
+	ball.frozen = true
+	var forward := p.fwd()
+	ball.position = p.position + forward * 0.78
+	ball.position.y = 1.9 if finisher == "header" else 1.48
+	Engine.time_scale = 0.42
+	await get_tree().create_timer(0.48, false, true).timeout
 	Engine.time_scale = 1.0
-	if not is_inside_tree() or owner_p != p:
+	if not is_inside_tree() or not is_instance_valid(p) or owner_p != p:
+		ball.frozen = false
 		return
+	ball.frozen = false
 	super_ball = p.team
-	p.set_state("kick", 0.5, {"power": 1.0})
-	p.state_t = 0.12
-	do_shot(p, 1.0, _best_corner(p), true)
+	var aim := _best_corner(p)
+	if finisher == "header":
+		do_shot(p, 1.0, aim, true)
+	else:
+		do_shot(p, 1.0, aim, true)
 
 
 func do_skill(p: Footballer, kind: String) -> void:
