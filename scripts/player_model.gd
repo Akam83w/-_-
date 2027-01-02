@@ -428,6 +428,15 @@ func animate(delta: float, speed: float, state: String, st: float, extra: Dictio
 	if walking:
 		hip_offset.y = -_gait(speed, extra.get("move_dir", Vector2(0, 1)))
 		grounded = false
+		if extra.get("has_ball", false):
+			# Close-control touches: short alternating ankle/knee actions keep the ball near the stride.
+			var touch := fposmod(phase / TAU, 1.0)
+			var pulse := maxf(0.0, sin(touch * TAU * 2.0))
+			_torso(0.14 + 0.08 * pulse, -0.06)
+			if touch < 0.5:
+				_leg("R", 0.12 + pulse * 0.22, 0.22 + pulse * 0.28, 0.04)
+			else:
+				_leg("L", 0.12 + pulse * 0.22, 0.22 + pulse * 0.28, 0.04)
 	var w := 1.0 - exp(-blend * delta)
 	for b in BONES:
 		# legs must not lag behind the gait, otherwise the feet skate
