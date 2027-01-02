@@ -226,8 +226,8 @@ func _control(p: Footballer, delta: float) -> void:
 	var free := not p.busy() or p.state == "trap"
 	var aerial := owner_p == null and ball.position.y > 0.5 and _flat_dist(p, ball.position) < 2.2
 	if shot_charge < 0.0 and free:
-		if have and Input.is_action_just_pressed("surge") and meter[p.team] >= 100.0:
-			do_surge(p)
+		if have and Input.is_action_just_pressed("street"):
+			do_skill(p, _street_skill_for(p, dir))
 		elif have and Input.is_action_just_pressed("skill"):
 			do_skill(p, _skill_for(p, dir))
 		else:
@@ -258,8 +258,11 @@ func _control(p: Footballer, delta: float) -> void:
 
 func _kick(p: Footballer, kind: String, power: float, dir: Vector3) -> void:
 	if kind == "shoot":
-		var aim := dir.z * 2.1 if absf(dir.z) > 0.3 else _best_corner(p)
-		do_shot(p, power, aim)
+		if meter[p.team] >= 100.0:
+			do_surge(p) # the ordinary shoot button becomes the finisher when the street meter is full
+		else:
+			var aim := dir.z * 2.1 if absf(dir.z) > 0.3 else _best_corner(p)
+			do_shot(p, power, aim)
 	else:
 		do_pass(p, dir, "ground" if kind == "pass" else kind, power)
 
@@ -317,6 +320,31 @@ func _skill_for(p: Footballer, dir: Vector3) -> String:
 	if forward_dot > 0.15:
 		return "body_feint"
 	return "roulette"
+
+
+func _street_skill_for(p: Footballer, dir: Vector3) -> String:
+	# Advanced freestyle set inspired by Brazilian street-football flair.
+	# The stick direction selects the trick; defender distance changes the risk/reward.
+	var forward := p.fwd()
+	var side := Vector3(forward.z, 0.0, -forward.x)
+	var d := dir.normalized() if dir.length() > 0.25 else Vector3.ZERO
+	var nearest_defender := nearest(opponents(p.team), p.position)
+	var to_defender := nearest_defender.position - p.position
+	to_defender.y = 0.0
+	var close := to_defender.length() < 2.0
+	if close and forward.dot(to_defender.normalized()) > 0.55:
+		return "triple_elastico" if p.info["drb"] >= 82 else "hocus_pocus"
+	if d == Vector3.ZERO:
+		return "around_world"
+	var fd := d.dot(forward)
+	var sd := d.dot(side)
+	if fd > 0.55:
+		return "sombrero"
+	if fd < -0.55:
+		return "hocus_pocus"
+	if absf(sd) > 0.55:
+		return "air_elastico"
+	return "seal_dribble" if p.info["drb"] >= 90 else "neymar_chop"
 
 
 func _switch_player() -> void:
@@ -500,7 +528,7 @@ func do_surge(p: Footballer) -> void:
 
 
 func do_skill(p: Footballer, kind: String) -> void:
-	var durations := {"stepover": 0.62, "roulette": 0.7, "elastico": 0.5, "rainbow": 0.8, "body_feint": 0.46, "dragback": 0.58, "nutmeg": 0.64, "heel_flick": 0.72}
+	var durations := {"stepover": 0.62, "roulette": 0.7, "elastico": 0.5, "rainbow": 0.8, "body_feint": 0.46, "dragback": 0.58, "nutmeg": 0.64, "heel_flick": 0.72, "sombrero": 0.82, "hocus_pocus": 0.78, "air_elastico": 0.72, "triple_elastico": 0.9, "around_world": 1.05, "seal_dribble": 0.95, "neymar_chop": 0.62}
 	var dur: float = durations.get(kind, 0.6)
 	var near := nearest(opponents(p.team), p.position)
 	var contested := near.position.distance_to(p.position) < 3.6
@@ -554,6 +582,40 @@ func _skill_motion(p: Footballer) -> Vector3:
 			pos = p.position + f * lerpf(-0.25, 0.8, u)
 			pos.y = Ball.R + sin(u * PI) * 2.3
 			return pos
+		"sombrero":
+			p.vel = f * (sp * 0.35 if k < 0.42 else maxf(sp, 5.2))
+			var u := clampf((k - 0.12) / 0.88, 0.0, 1.0)
+			pos = p.position + f * lerpf(-0.3, 1.05, u)
+			pos.y = Ball.R + sin(u * PI) * 2.0
+			return pos
+		"hocus_pocus":
+			var fake := -1.0 if k < 0.48 else 1.0
+			p.vel = f * sp * (0.42 if k < 0.48 else 1.12) + side * fake * (2.0 if k < 0.48 else 3.4)
+			pos = p.position + f * 0.42 + side * fake * (0.42 if k < 0.48 else -0.28)
+		"air_elastico":
+			p.vel = f * sp * 0.72 + side * (sin(k * TAU) * 1.7)
+			pos = p.position + f * 0.48 + side * sin(k * TAU) * 0.5
+			pos.y = Ball.R + sin(k * PI) * 1.05
+			return pos
+		"triple_elastico":
+			var wave := sin(k * TAU * 1.5)
+			p.vel = f * sp * 0.82 + side * wave * 2.5
+			pos = p.position + f * 0.48 + side * wave * 0.42
+		"around_world":
+			var orbit := k * TAU
+			p.vel = f * sp * 0.55
+			pos = p.position + f * 0.48 + side * cos(orbit) * 0.48
+			pos.y = Ball.R + 0.22 + absf(sin(orbit)) * 0.78
+			return pos
+		"seal_dribble":
+			p.vel = f * maxf(sp, 3.4)
+			pos = p.position + f * 0.32
+			pos.y = 1.72 + sin(k * TAU * 1.5) * 0.12
+			return pos
+		"neymar_chop":
+			var chop := smoothstep(0.18, 0.68, k)
+			p.vel = f * sp * lerpf(0.38, 1.22, chop) - side * sin(k * PI) * 1.8
+			pos = p.position + f * lerpf(0.28, 0.72, chop) - side * sin(k * PI) * 0.35
 	pos.y = Ball.R
 	return pos
 
@@ -568,7 +630,7 @@ func _resolve_skill() -> void:
 	if p.state == "skill":
 		return
 	var gain := 3.0
-	var move_names := {"stepover": "ستيب أوفر", "roulette": "روليت", "elastico": "إيلاستيكو", "rainbow": "قوس قزح", "body_feint": "خداع بالجسم", "dragback": "سحب للخلف", "nutmeg": "كوبري", "heel_flick": "رفع بالكعب"}
+	var move_names := {"stepover": "ستيب أوفر", "roulette": "روليت", "elastico": "إيلاستيكو", "rainbow": "قوس قزح", "body_feint": "خداع بالجسم", "dragback": "سحب للخلف", "nutmeg": "كوبري", "heel_flick": "رفع بالكعب", "sombrero": "سمبريرو", "hocus_pocus": "هوكس بوكس", "air_elastico": "إيلاستيكو هوائي", "triple_elastico": "إيلاستيكو ثلاثي", "around_world": "حول العالم", "seal_dribble": "مراوغة الفقمة", "neymar_chop": "قصّة نيمار"}
 	var move_name: String = move_names.get(skill_note["kind"], "مهارة")
 	var text := move_name
 	var near: Footballer = skill_note["near"]
@@ -591,7 +653,7 @@ func _add_meter(team: int, v: float) -> void:
 	var before: float = meter[team]
 	meter[team] = minf(100.0, before + v)
 	if before < 100.0 and meter[team] >= 100.0 and team == 0 and not demo:
-		hud.banner("الانفجار جاهز — اضغط U", Color(1, 0.75, 0.1), 1.6)
+		hud.banner("الضربة القاضية جاهزة — اضغط تسديد", Color(1, 0.75, 0.1), 1.6)
 
 
 func do_tackle(p: Footballer, slide: bool) -> void:
