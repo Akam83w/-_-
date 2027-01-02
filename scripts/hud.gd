@@ -111,7 +111,7 @@ func _paint() -> void:
 				if v >= 1.0:
 					c = Color(1.0, 0.35 + 0.5 * pulse, 0.05)
 				_slant(x + 4 + i * 14.7, y + 4, 11, 14, c)
-		_text(Vector2(x + 155, y + 46), "انفجار الشارع" + ("  جاهز!" if v >= 1.0 else ""), 16, Color(1, 0.85, 0.5), 300)
+		_text(Vector2(x + 155, y + 46), "طاقة الضربة القاضية" + ("  جاهز — اضغط تسديد!" if v >= 1.0 else ""), 16, Color(1, 0.85, 0.5), 300)
 	# active player card
 	if not m.demo and m.active:
 		_slant(28, size.y - 82, 250, 56, Color(0.03, 0.04, 0.07, 0.85))
@@ -140,4 +140,4 @@ func _paint() -> void:
 			draw_node.draw_arc(to_map.call(p.position), 6.5, 0, TAU, 16, Color(1, 0.8, 0.1), 2.0)
 	draw_node.draw_circle(to_map.call(m.ball.position), 3.0, Color(1, 0.65, 0.05))
 	if touch == null and not m.demo and m.time_left > G.match_seconds - 12.0:
-		_text(Vector2(cx, size.y - rh - 30), "WASD حركة · Shift جري · J أرضية · I عالية · O بينية · K تسديد · L مهارة · U انفجار", 17, Color(1, 1, 1, 0.85), 900)
+		_text(Vector2(cx, size.y - rh - 30), "WASD حركة · Shift جري · J أرضية · I عالية · O بينية · K تسديد · L مراوغة · H حركة شارع", 17, Color(1, 1, 1, 0.85), 900)
