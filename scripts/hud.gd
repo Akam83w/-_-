@@ -8,6 +8,9 @@ var popup_l: Label
 var m: Match
 var _banner_t := 0.0
 var _popup_t := 0.0
+var _impact_t := 0.0
+var _impact_strength := 0.0
+var _impact_colour := Color.WHITE
 var touch: Control
 
 
@@ -58,11 +61,20 @@ func popup(text: String) -> void:
 	_popup_t = 1.3
 
 
+func impact(colour: Color, strength := 0.18) -> void:
+	_impact_colour = colour
+	_impact_strength = clampf(strength, 0.0, 0.35)
+	_impact_t = 0.20
+
+
 func _process(delta: float) -> void:
 	_banner_t -= delta
 	_popup_t -= delta
+	_impact_t = maxf(0.0, _impact_t - delta)
 	banner_l.visible = _banner_t > 0.0
 	popup_l.visible = _popup_t > 0.0
+	if _impact_t > 0.0:
+		draw_node.queue_redraw()
 
 
 func refresh(the_match: Match) -> void:
@@ -141,3 +153,8 @@ func _paint() -> void:
 	draw_node.draw_circle(to_map.call(m.ball.position), 3.0, Color(1, 0.65, 0.05))
 	if touch == null and not m.demo and m.time_left > G.match_seconds - 12.0:
 		_text(Vector2(cx, size.y - rh - 30), "WASD حركة · Shift جري · J أرضية · I عالية · O بينية · K تسديد · L مراوغة · H حركة شارع", 17, Color(1, 1, 1, 0.85), 900)
+	if not m.demo:
+		_text(Vector2(158, size.y - 12), "الاحترام: %d" % m.respect[0], 16, Color(1.0, 0.78, 0.22), 220)
+	if _impact_t > 0.0:
+		var flash_alpha := _impact_strength * clampf(_impact_t / 0.20, 0.0, 1.0)
+		draw_node.draw_rect(Rect2(Vector2.ZERO, size), Color(_impact_colour.r, _impact_colour.g, _impact_colour.b, flash_alpha))
