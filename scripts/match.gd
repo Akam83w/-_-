@@ -134,8 +134,7 @@ func _physics_process(delta: float) -> void:
 		for p in players:
 			p.step(delta, false)
 			p.carrying_ball = p == owner_p
-			p.carrying_ball = p == owner_p
-		p.animate(delta)
+			p.animate(delta)
 		_camera(delta)
 		return
 	if pause_t > 0.0:
@@ -153,8 +152,7 @@ func _physics_process(delta: float) -> void:
 		for p in players:
 			p.step(delta, false)
 			p.carrying_ball = p == owner_p
-			p.carrying_ball = p == owner_p
-		p.animate(delta)
+			p.animate(delta)
 		_camera(delta)
 		_update_hud(delta)
 		return
