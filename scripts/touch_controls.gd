@@ -3,14 +3,15 @@ extends Control
 ## Compact FIFA Street-inspired mobile layout with possession-aware PES-style actions.
 ## Layout is stored per device in user://street_touch_layout.cfg.
 
-const ACTIONS := ["shoot", "pass", "skill", "sprint"]
+const ACTIONS := ["shoot", "pass", "skill", "street", "sprint"]
 const DEFAULT_POS := {
 	"shoot": Vector2(0.91, 0.60),
 	"pass": Vector2(0.77, 0.86),
 	"skill": Vector2(0.91, 0.86),
+	"street": Vector2(0.77, 0.70),
 	"sprint": Vector2(0.77, 0.60)
 }
-const DEFAULT_SIZE := {"shoot": 46.0, "pass": 42.0, "skill": 40.0, "sprint": 36.0}
+const DEFAULT_SIZE := {"shoot": 46.0, "pass": 42.0, "skill": 40.0, "street": 36.0, "sprint": 36.0}
 
 var match_ref: Match
 var _positions: Dictionary = {}
@@ -54,7 +55,7 @@ func _center(key: String) -> Vector2:
 
 func _key_at(p: Vector2) -> String:
 	for key in ACTIONS:
-		if key == "shoot" and not _has_ball() and not _edit_mode:
+		if key in ["shoot", "street"] and not _has_ball() and not _edit_mode:
 			continue
 		if p.distance_to(_center(key)) <= float(_sizes[key]) + 12.0:
 			return key
@@ -127,7 +128,7 @@ func _input(event: InputEvent) -> void:
 			queue_redraw()
 
 func _exit_tree() -> void:
-	for a in ["move_left", "move_right", "move_up", "move_down", "shoot", "pass", "skill", "sprint"]:
+	for a in ["move_left", "move_right", "move_up", "move_down", "shoot", "pass", "skill", "street", "sprint"]:
 		Input.action_release(a)
 
 func _label_for(key: String) -> String:
@@ -136,6 +137,7 @@ func _label_for(key: String) -> String:
 		"shoot": return "تسديد" if have or _edit_mode else ""
 		"pass": return "تمرير" if have else "تبديل"
 		"skill": return "مراوغة" if have else "افتكاك"
+		"street": return "حركة شارع" if have else ""
 		"sprint": return "ركض"
 	return ""
 
