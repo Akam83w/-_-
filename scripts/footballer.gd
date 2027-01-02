@@ -20,6 +20,7 @@ var tackle_cd := 0.0
 var think := 0.0
 var model: PlayerModel
 var ring: MeshInstance3D
+var _anim_prev_vel := Vector3.ZERO
 
 
 func setup(data: Dictionary, team_id: int, keeper: bool, number: int) -> void:
@@ -156,6 +157,12 @@ func animate(delta: float) -> void:
 	var data := extra.duplicate()
 	data["dur"] = state_dur
 	var local := vel.rotated(Vector3.UP, -yaw)
+	var local_accel := Vector3.ZERO
+	if delta > 0.0001:
+		local_accel = ((vel - _anim_prev_vel) / delta).rotated(Vector3.UP, -yaw)
+	_anim_prev_vel = vel
 	if local.length() > 0.1:
 		data["move_dir"] = Vector2(local.x, local.z).normalized()
+	data["local_accel"] = Vector2(local_accel.x, local_accel.z)
+	data["turn_rate"] = turn / maxf(delta, 0.0001)
 	model.animate(delta, vel.length(), anim, state_t, data)
