@@ -676,9 +676,11 @@ func _resolve_skill() -> void:
 		text = "راوغه بـ " + move_name
 		if is_instance_valid(near):
 			var start_forward: Vector3 = skill_note["start_forward"]
-			var defender_was_ahead := (skill_note["near_start"] - skill_note["start_pos"]).dot(start_forward) > 0.25
-			var defender_is_behind := (near.position - p.position).dot(start_forward) < -0.10
-			var lateral_gap := (near.position - p.position) - start_forward * (near.position - p.position).dot(start_forward)
+			var start_pos: Vector3 = skill_note["start_pos"]
+			var near_start: Vector3 = skill_note["near_start"]
+			var defender_was_ahead: bool = (near_start - start_pos).dot(start_forward) > 0.25
+			var defender_is_behind: bool = (near.position - p.position).dot(start_forward) < -0.10
+			var lateral_gap: Vector3 = (near.position - p.position) - start_forward * (near.position - p.position).dot(start_forward)
 			panna = skill_note["kind"] == "nutmeg" and defender_was_ahead and defender_is_behind and lateral_gap.length() < 1.55
 			if panna:
 				gain = 30.0
