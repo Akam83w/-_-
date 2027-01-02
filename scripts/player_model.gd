@@ -325,6 +325,55 @@ func animate(delta: float, speed: float, state: String, st: float, extra: Dictio
 					_torso(0.38, -0.1)
 					_arm("L", 0.25, 0.9, 0.45)
 					_arm("R", -0.25, 0.9, 0.45)
+				"sombrero":
+					var lift := smoothstep(0.08, 0.42, k) * (1.0 - smoothstep(0.62, 0.95, k))
+					_leg("R", lerpf(0.1, -0.95, lift), lerpf(0.5, 1.85, lift), 0.08, 0.0, 0.72 * lift)
+					_leg("L", -0.12, 0.58, 0.1)
+					_torso(0.34 + 0.12 * lift, -0.08)
+					_arm("L", -0.35, 1.1, 0.45)
+					_arm("R", -0.45, 1.1, 0.45)
+				"hocus_pocus":
+					var phase_h := sin(k * TAU)
+					_leg("R", 0.38 + 0.42 * phase_h, 0.72, 0.22 * phase_h, -0.48 * phase_h)
+					_leg("L", 0.18 - 0.28 * phase_h, 0.62, -0.18 * phase_h)
+					_torso(0.26, 0.18, 0.42 * phase_h)
+					_arm("L", 0.2, 1.0, 0.45)
+					_arm("R", -0.2, 1.0, 0.45)
+				"air_elastico":
+					var air := sin(k * TAU)
+					_leg("R", 0.52 + 0.35 * air, 0.85, 0.2, -0.65 * air)
+					_leg("L", 0.12, 0.52, 0.1)
+					_torso(0.22, 0.0, 0.2 * air)
+					_arm("L", 0.15, 0.95, 0.5)
+					_arm("R", -0.15, 0.95, 0.5)
+				"triple_elastico":
+					var triple := sin(k * TAU * 1.5)
+					_leg("R", 0.48 + 0.34 * triple, 0.75, 0.16, -0.55 * triple)
+					_leg("L", 0.18 - 0.2 * triple, 0.62, 0.1)
+					_torso(0.24, 0.0, 0.25 * triple)
+					_arm("L", 0.25, 1.0, 0.45)
+					_arm("R", -0.25, 1.0, 0.45)
+				"around_world":
+					var orbit := k * TAU
+					_leg("R", 0.5 + 0.35 * sin(orbit), 0.95, 0.25 * cos(orbit), -0.45 * cos(orbit))
+					_leg("L", 0.12, 0.58, 0.08)
+					_torso(0.16, 0.0, 0.12 * cos(orbit))
+					_arm("L", 0.1, 1.05, 0.55)
+					_arm("R", -0.1, 1.05, 0.55)
+				"seal_dribble":
+					var balance := sin(k * TAU * 1.5)
+					_leg("R", 0.25 + 0.18 * balance, 0.62, 0.12)
+					_leg("L", 0.2 - 0.15 * balance, 0.58, -0.08)
+					_torso(-0.12, 0.0, 0.08 * balance)
+					_arm("L", 0.65, 0.75, 0.45)
+					_arm("R", 0.65, 0.75, 0.45)
+				"neymar_chop":
+					var chop := smoothstep(0.12, 0.65, k)
+					_leg("R", lerpf(0.55, -0.28, chop), lerpf(0.45, 1.05, chop), 0.22, 0.45 * chop)
+					_leg("L", 0.18, 0.62, 0.08)
+					_torso(0.28, -0.12, 0.28 * (1.0 - chop))
+					_arm("L", 0.2, 0.95, 0.45)
+					_arm("R", -0.2, 0.95, 0.45)
 		"trap":
 			blend = 28.0
 			var ball_h: float = extra.get("height", 0.12)
