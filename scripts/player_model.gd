@@ -18,6 +18,8 @@ var _hip_rest := Vector3.ZERO
 var _foot_rest := 0.0
 var _leg_rest := {}  # per side: hip joint, thigh/shin lengths and rest angles
 var _t := 0.0
+var _last_state := "move"
+var _kick_left := false
 
 
 func setup(info: Dictionary, shirt: Color, shorts: Color, trim: Color, number: int) -> void:
@@ -199,6 +201,9 @@ func _duty(speed: float) -> float:
 ## state: move / kick / skill / tackle / slide / stumble / dive / celebrate
 func animate(delta: float, speed: float, state: String, st: float, extra: Dictionary) -> void:
 	_t += delta
+	if state != _last_state and state == "kick":
+		_kick_left = not _kick_left
+	_last_state = state
 	_tgt.clear()
 	var hip_offset := Vector3.ZERO
 	var grounded := true
@@ -220,25 +225,43 @@ func animate(delta: float, speed: float, state: String, st: float, extra: Dictio
 		var knee := (0.18 + lift * (0.7 + 1.35 * run)) * move + 0.34 * ready
 		_leg(side, hip, knee, 0.09 * ready + 0.02, 0.1 * ready)
 		_arm(side, -sin(p) * (0.35 + 0.7 * run) * move - 0.05, 0.05 + 0.16 * ready, 0.35 + 1.15 * run)
-	_torso(0.1 + 0.2 * run + breathe, -sin(phase) * 0.16 * run)
+	var move_dir: Vector2 = extra.get("move_dir", Vector2(0.0, 1.0))
+	var local_accel: Vector2 = extra.get("local_accel", Vector2.ZERO)
+	var lateral := clampf(move_dir.x, -1.0, 1.0)
+	var backward := clampf(-move_dir.y, 0.0, 1.0)
+	var cut_load := clampf(absf(local_accel.x) / 18.0, 0.0, 1.0)
+	var brake_load := clampf(-local_accel.y / 20.0, 0.0, 1.0)
+	_torso(0.1 + 0.2 * run + breathe + brake_load * 0.28 - backward * 0.12,
+		-sin(phase) * 0.16 * run - lateral * 0.18,
+		-clampf(local_accel.x / 22.0, -0.32, 0.32))
+	_arm("L", -sin(phase) * (0.35 + 0.7 * run) * move + lateral * 0.12, 0.05 + 0.16 * ready + cut_load * 0.25, 0.35 + 1.15 * run)
+	_arm("R", -sin(phase + PI) * (0.35 + 0.7 * run) * move - lateral * 0.12, 0.05 + 0.16 * ready + cut_load * 0.25, 0.35 + 1.15 * run)
+	if backward > 0.25:
+		for side in ["L", "R"]:
+			_leg(side, -0.12 + sin(phase + (0.0 if side == "L" else PI)) * 0.28, 0.45 + maxf(0.0, cos(phase)) * 0.32, 0.10)
+	if cut_load > 0.15:
+		body_rot.z = clampf(-local_accel.x * 0.012, -0.22, 0.22)
 	hip_offset.y = run * maxf(0.0, -cos(phase * 2.0)) * 0.055
 
 	match state:
 		"kick":
-			blend = 30.0
-			var power: float = extra.get("power", 0.6)
-			var leg := "R"
-			if st < 0.13:  # backswing
-				_leg(leg, -0.75 * (0.5 + power), 1.7, 0.1)
-				_torso(0.05, 0.35)
-				_arm("L", 0.4, 1.1, 0.3)
-				_arm("R", -0.7, 0.4, 0.5)
-			else:  # strike and follow through
-				_leg(leg, 0.7 + 0.7 * power, 0.25, 0.0, -0.25)
-				_torso(0.22, -0.4)
-				_arm("L", -0.5, 0.9, 0.3)
-				_arm("R", 0.8, 0.5, 0.6)
-			_leg("L", 0.18, 0.4, 0.08)
+			blend = 34.0
+			var power: float = clampf(extra.get("power", 0.6), 0.0, 1.0)
+			var dur: float = maxf(0.01, extra.get("dur", 0.4))
+			var k := clampf(st / dur, 0.0, 1.0)
+			var leg := "L" if _kick_left else "R"
+			var support := "R" if _kick_left else "L"
+			# Approach/plant, backswing, whip-like downswing, impact and follow-through.
+			var backswing := smoothstep(0.08, 0.34, k) * (1.0 - smoothstep(0.43, 0.58, k))
+			var strike := smoothstep(0.38, 0.76, k) * (1.0 - smoothstep(0.78, 1.0, k))
+			var follow := smoothstep(0.68, 1.0, k)
+			var kick_hip := lerpf(-0.12, -1.0 - power * 0.28, backswing) + strike * (1.55 + power * 0.45)
+			var kick_knee := lerpf(0.32, 1.75, backswing) * (1.0 - strike) + 0.18 * strike + 0.42 * follow
+			_leg(leg, kick_hip, kick_knee, 0.04, -0.28 * strike, -0.2 * strike)
+			_leg(support, 0.18 + 0.12 * backswing, 0.32 + 0.42 * strike, 0.06)
+			_torso(0.12 + 0.38 * strike, lerpf(0.18, -0.48, strike), 0.10 * strike)
+			_arm("L", lerpf(0.25, -0.55, strike), 1.0, 0.35)
+			_arm("R", lerpf(-0.2, 0.78, strike), 0.95, 0.42)
 		"skill":
 			blend = 24.0
 			var kind: String = extra.get("kind", "stepover")
